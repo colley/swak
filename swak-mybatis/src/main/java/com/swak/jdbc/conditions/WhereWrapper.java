@@ -126,7 +126,8 @@ public abstract class WhereWrapper<Children extends WhereWrapper<Children>> exte
 
     @Override
     public <R> Children like(boolean condition, String alias, SFunction<R, ?> column, Object val) {
-        return likeValue(condition, LIKE, column, val, SqlLikeMode.DEFAULT);
+        // 注意：这里必须把 alias 透传下去，否则多表 join 时会退化成主表别名，条件打到错误的表上。
+        return likeValue(condition, LIKE, alias, column, val, SqlLikeMode.DEFAULT);
     }
 
     @Override
