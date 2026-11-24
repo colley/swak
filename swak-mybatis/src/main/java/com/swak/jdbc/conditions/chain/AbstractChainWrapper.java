@@ -398,25 +398,41 @@ public abstract   class AbstractChainWrapper<T, R, Children extends AbstractChai
 
     @Override
     public Children and(boolean condition, Consumer<Children> consumer) {
-        getWrapper().and(condition, (v) -> consumer.accept(typedThis));
-        return typedThis;
+        return nestedWith(condition, consumer, (c, handler) -> getWrapper().and(c, handler));
     }
 
     @Override
     public Children or(boolean condition, Consumer<Children> consumer) {
-        getWrapper().or(condition, (v) -> consumer.accept(typedThis));
-        return typedThis;
+        return nestedWith(condition, consumer, (c, handler) -> getWrapper().or(c, handler));
     }
 
     @Override
     public Children nested(boolean condition, Consumer<Children> consumer) {
-        getWrapper().nested(condition, (v) -> consumer.accept(typedThis));
-        return typedThis;
+        return nestedWith(condition, consumer, (c, handler) -> getWrapper().nested(c, handler));
     }
 
     @Override
     public Children not(boolean condition, Consumer<Children> consumer) {
-        getWrapper().not(condition, (v) -> consumer.accept(typedThis));
+        return nestedWith(condition, consumer, (c, handler) -> getWrapper().not(c, handler));
+    }
+
+    /**
+     * 嵌套条件委托。
+     * <p>底层 wrapper 会新建一个子 wrapper 交给回调填充，而链式 API 的回调参数是链本身。
+     * 因此需要在回调期间把 {@link #wrapperChildren} 临时切到子 wrapper 上，
+     * 否则链上的条件会落到父级，子 wrapper 空着，最终渲染出 {@code AND ()} 这种废片段。</p>
+     */
+    private Children nestedWith(boolean condition, Consumer<Children> consumer,
+                                BiConsumer<Boolean, Consumer<Param>> delegate) {
+        final Param outer = wrapperChildren;
+        delegate.accept(condition, inner -> {
+            wrapperChildren = inner;
+            try {
+                consumer.accept(typedThis);
+            } finally {
+                wrapperChildren = outer;
+            }
+        });
         return typedThis;
     }
 
