@@ -36,7 +36,8 @@ public class MarriedConverter implements Converter<Integer> {
 
     @Override
     public Class<?> supportJavaTypeKey() {
-        return Boolean.class;
+        // 这个转换器处理的是 Integer（Married 的 value），写成 Boolean 会让 EasyExcel 永远匹配不到
+        return Integer.class;
     }
 
     @Override
@@ -58,7 +59,7 @@ public class MarriedConverter implements Converter<Integer> {
     public WriteCellData<?> convertToExcelData(Integer value, ExcelContentProperty contentProperty,
                                                GlobalConfiguration globalConfiguration) throws Exception {
         if (value == null) {
-            new WriteCellData<>(StringPool.EMPTY);
+            return new WriteCellData<>(StringPool.EMPTY);
         }
         return new WriteCellData<>(toJavaMap.getOrDefault(value,"No"));
     }
