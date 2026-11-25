@@ -74,7 +74,8 @@ public class DefaultCompile implements FormulaCompile {
             //getEventParameter(6549,'www')
             String functionScript = matcher.group(0);
             String funcReplacement = resolveFunctionScript(functionScript, formulaValue, relatedFunctions);
-            matcher.appendReplacement(sb, "" + funcReplacement);
+            // mock 值里可能带 $ 或 \（如金额 "$100"），不转义会被当成组引用/转义字符
+            matcher.appendReplacement(sb, Matcher.quoteReplacement(String.valueOf(funcReplacement)));
         }
         matcher.appendTail(sb);
         return sb.toString();
