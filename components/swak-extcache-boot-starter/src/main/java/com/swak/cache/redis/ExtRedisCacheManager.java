@@ -9,13 +9,13 @@ import org.springframework.cache.Cache;
 import org.springframework.cache.support.AbstractCacheManager;
 
 import java.util.Collection;
-import java.util.Collections;
+import java.util.LinkedHashSet;
 import java.util.Map;
 
 
 public class ExtRedisCacheManager extends AbstractCacheManager {
 
-	private Collection<ExtRedisCache> caches = Collections.emptySet();
+	private Collection<ExtRedisCache> caches = new LinkedHashSet<>();
 
 	private ExtCacheRepository cacheRepository;
 
@@ -39,6 +39,10 @@ public class ExtRedisCacheManager extends AbstractCacheManager {
 
 	@Override
 	protected Cache getMissingCache(String name) {
+		// 未配置仓储时按默认 TTL 建缓存，不能直接解引用
+		if (cacheRepository == null) {
+			return new ExtRedisCache(name, customCache);
+		}
 		ExtCacheOperation oop = cacheRepository.determineExtCacheOop(name);
 		//获取总配置的时间
 		if(oop!=null) {

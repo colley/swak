@@ -67,10 +67,10 @@ public class ExtCacheManager extends AbstractCacheManager {
 
 	private Cache createExtCache(String name, ExtCacheOperation oop) {
 		if (!oop.isMultiLevel()) {
-			//如果同时设置了redis和Caffeine 默认支持多级缓存
-			if(oop.getRedis()!=null && 
-					oop.getCaffeine() != null) {
-				new MultiLevelCache(extCaffeineCacheManager.getCache(name),
+			// 同时配置 caffeine 与 redis 时默认走多级缓存：
+			// 之前这里只 new 了对象却没返回，等于配二级缓存也只生效一级。
+			if (oop.getRedis() != null && oop.getCaffeine() != null) {
+				return new MultiLevelCache(extCaffeineCacheManager.getCache(name),
 						extRedisCacheManager.getCache(name));
 			}
 			//Caffeine 不为空使用Caffeine缓存
@@ -97,7 +97,9 @@ public class ExtCacheManager extends AbstractCacheManager {
 	@Nullable
 	@Override
 	protected Cache getMissingCache(String name) {
-		ExtCacheOperation oop = cacheRepository.determineExtCacheOop(name);
+		// 没配仓储是合法场景（loadCaches 也按 null 处理），这里同样要判空，
+		// 否则任何 getCache 都会 NPE。
+		ExtCacheOperation oop = cacheRepository == null ? null : cacheRepository.determineExtCacheOop(name);
 		if(oop!=null) {
 			return createExtCache(name, oop);
 		}
