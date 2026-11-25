@@ -17,12 +17,16 @@ import java.util.concurrent.TimeUnit;
 public class RedissonLock implements DistributedLock {
     private final LockProperties properties;
     private final RedissonClient redissonClient;
-    private static String LOCK_NAMESPACE = "";
+    /**
+     * 命名空间必须跟着实例走：原来是 static 字段，构造第二个 RedissonLock
+     * 会把已在使用的实例的锁路径一起改掉。
+     */
+    private final String lockNamespace;
 
     public RedissonLock(RedissonClient redissonClient, LockProperties properties) {
         this.properties = properties;
         this.redissonClient = redissonClient;
-        LOCK_NAMESPACE = properties.getNamespace();
+        this.lockNamespace = properties.getNamespace();
     }
 
     @Override
@@ -82,7 +86,7 @@ public class RedissonLock implements DistributedLock {
         if (StringUtils.isEmpty(lockId)) {
             throw new IllegalArgumentException("[Swak-Lock] lockId cannot be NULL or empty: lockId=" + lockId);
         }
-        return LOCK_NAMESPACE + "." + lockId;
+        return lockNamespace + "." + lockId;
     }
 
     private boolean handleAcquireLockFailure(String lockId, Exception e) {
