@@ -5,6 +5,7 @@ import org.apache.commons.lang3.StringUtils;
 import org.springframework.util.Assert;
 
 import javax.sql.DataSource;
+import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.Collection;
 import java.util.Collections;
@@ -60,8 +61,10 @@ public class DialectRegistry {
     }
 
     public static DialectDbType getDialectType(DataSource dataSource) {
-        try {
-            return getDialectType(dataSource.getConnection().getMetaData().getURL());
+        // 必须显式关闭：这里拿的是连接池的真实连接，漏掉一次就永久占用一条，
+        // 构造多个 SwakJdbcTemplate 时会把池子耗干。
+        try (Connection connection = dataSource.getConnection()) {
+            return getDialectType(connection.getMetaData().getURL());
         } catch (SQLException e) {
             throw new IllegalArgumentException(e);
         }
