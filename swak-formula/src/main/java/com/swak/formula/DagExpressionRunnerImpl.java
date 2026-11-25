@@ -86,11 +86,10 @@ public final class DagExpressionRunnerImpl extends ExpressionRunnerImpl implemen
                 task.run();
             } catch (Throwable err) {
                 // 计算失败直接返回
-                if (err instanceof FormulaRuntimeException) {
-                    throw new FunctionTaskException(task, err.getMessage(), ((FormulaRuntimeException) err).getOriginal());
-                }
-                if (err instanceof FormulaCompileException) {
-                    throw new FunctionTaskException(task, err.getMessage(), ((FormulaCompileException) err).getOriginal());
+                // 这里必须以 err 本身作为 cause：getOriginal() 只对 GroovyRuntimeException 赋值，
+                // 用它会把原始异常整条丢掉（明细行任务失败时看不到根因）
+                if (err instanceof FormulaRuntimeException || err instanceof FormulaCompileException) {
+                    throw new FunctionTaskException(task, err.getMessage(), err);
                 }
                 throw new FunctionTaskException(task, err);
             } finally {

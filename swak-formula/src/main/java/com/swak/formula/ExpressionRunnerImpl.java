@@ -140,6 +140,10 @@ public class ExpressionRunnerImpl implements ExpressionRunner {
             if (causedByNullPointerException(e)) {
                 return null;
             }
+            // 脚本内已抛出的公式异常（如未知函数）保持原始消息，再包一层会被泛化成“Formula执行异常”
+            if (e instanceof FormulaRuntimeException) {
+                throw (FormulaRuntimeException) e;
+            }
             throw new FormulaRuntimeException(FormulaResultCode.FORMULA_RUN_ERR, e);
         }
     }
