@@ -25,6 +25,8 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
@@ -93,6 +95,8 @@ class DialectTest {
 
         assertThat(DialectRegistry.getDialect(dataSource)).isInstanceOf(MySqlDialect.class);
         assertThat(DialectRegistry.getDialectType(dataSource)).isEqualTo(DialectDbType.MYSQL);
+        // 探测方言用的连接必须归还连接池，否则每构造一个模板就漏一条
+        verify(connection, times(2)).close();
 
         DataSource broken = mock(DataSource.class);
         when(broken.getConnection()).thenThrow(new SQLException("boom"));

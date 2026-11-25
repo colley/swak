@@ -151,6 +151,15 @@
             <artifactId>spring-boot-starter-test</artifactId>
             <scope>test</scope>
         </dependency>
+        <!-- 真库用例（DefaultSwakJdbcTemplate / 方言分页）需要 MySQL 驱动；
+             BOM 管理的是 9.x，本地仓库只有 8.0.33，显式锁版本避免新增下载 -->
+        <dependency>
+            <groupId>com.mysql</groupId>
+            <artifactId>mysql-connector-j</artifactId>
+            <version>8.0.33</version>
+            <scope>test</scope>
+        </dependency>
+        <!-- 真实 Redis 相关用例复用 spring-boot-starter-data-redis 自带的 Lettuce 与 Redisson -->
     </dependencies>
 
     <build>
