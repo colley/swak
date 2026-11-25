@@ -61,7 +61,6 @@ class FormulaRunnerSmokeTest {
     void unknownFunctionFails() {
         assertThatThrownBy(() -> runner.run("noSuchFunction(1)"))
                 .isInstanceOf(FormulaRuntimeException.class)
-                .rootCause()
                 .hasMessageContaining("can not found method for function");
     }
 }
