@@ -141,7 +141,9 @@ public class SimpleRedisCacheProxy implements DistributedCacheProxy, Initializin
         defaultRedisScript.setScriptSource(script.getScriptSource());
         defaultRedisScript.setResultType(script.getResultType());
         defaultRedisScript.afterPropertiesSet();
-        SCRIPT_CACHE.put(script.getUniqueCode(),redisScript);
+        // 必须缓存刚构建的脚本：缓存的若是上面那个尚未赋值的局部变量，
+        // Caffeine 会因 value 为 null 直接抛 NPE，等于所有 Lua 脚本都不可用。
+        SCRIPT_CACHE.put(script.getUniqueCode(), defaultRedisScript);
         return defaultRedisScript;
     }
 
