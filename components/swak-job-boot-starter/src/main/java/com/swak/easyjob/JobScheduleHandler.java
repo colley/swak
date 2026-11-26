@@ -98,7 +98,8 @@ public class JobScheduleHandler {
                     conn = easyJobMapper.getJdbcTemplate().getDataSource().getConnection();
                     connAutoCommit = conn.getAutoCommit();
                     conn.setAutoCommit(false);
-                    preparedStatement = conn.prepareStatement("select * from easy_job_lock where lock_name = 'schedule_lock' and app_name='" + easyJobConfig.getAppName() + "' for update");
+                    preparedStatement = conn.prepareStatement("select * from " + easyJobConfig.getJobLockTableName()
+                            + " where lock_name = 'schedule_lock' and app_name='" + easyJobConfig.getAppName() + "' for update");
                     preparedStatement.execute();
                     // tx start
                     // 1、pre read
