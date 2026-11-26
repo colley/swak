@@ -41,6 +41,11 @@ import java.util.stream.Collectors;
 @Slf4j
 public class EasyScheduledConfigurerFactory implements EasyScheduledConfigurer, EnvironmentAware {
 
+    /**
+     * SpEL 表达式前缀，只有带前缀的字符串才交给 {@link BeanExpressionResolver}
+     */
+    private static final String EXPRESSION_PREFIX = "#{";
+
     private final ListenerJobScope listenerScope = new ListenerJobScope();
     private EasyJobConfig easyJobConfig;
     private JobScheduleHandler jobScheduleHandler;
@@ -93,9 +98,7 @@ public class EasyScheduledConfigurerFactory implements EasyScheduledConfigurer, 
         if (swakJob != null) {
             String[] cron = swakJob.cron();
             if (ArrayUtils.isNotEmpty(cron)) {
-                if (cron.length != swakJob.shardingCount()) {
-                    Assert.state(cron.length != swakJob.shardingCount(), "[Swak-Job] sharding count illegal");
-                }
+                Assert.state(cron.length == swakJob.shardingCount(), "[Swak-Job] sharding count illegal");
                 for (int i = 0; i < swakJob.shardingCount(); i++) {
                    String resolveCronStr = resolveAsString(cron[i]);
                     EasyJobInfo easyJobInfo = EasyJobInfo.builder()
@@ -118,11 +121,10 @@ public class EasyScheduledConfigurerFactory implements EasyScheduledConfigurer, 
             }
             long[] fixedRate = swakJob.fixedRate();
             if (ArrayUtils.isNotEmpty(fixedRate)) {
-                if (cron.length != swakJob.shardingCount()) {
-                    Assert.state(fixedRate.length != swakJob.shardingCount(), "[Swak-Job] sharding count illegal");
-                }
+                Assert.state(fixedRate.length == swakJob.shardingCount(), "[Swak-Job] sharding count illegal");
                 for (int i = 0; i < swakJob.shardingCount(); i++) {
                     EasyJobInfo easyJobInfo = EasyJobInfo.builder()
+                            .appName(easyJobConfig.getAppName())
                             .shardingNum(i)
                             .distributed(swakJob.distributed())
                             .shardingCount(swakJob.shardingCount())
@@ -222,7 +224,13 @@ public class EasyScheduledConfigurerFactory implements EasyScheduledConfigurer, 
     public void setBeanFactory(BeanFactory beanFactory) throws BeansException {
         this.beanFactory = beanFactory;
         if (beanFactory instanceof ConfigurableListableBeanFactory) {
-            this.resolver = ((ConfigurableListableBeanFactory) beanFactory).getBeanExpressionResolver();
+            BeanExpressionResolver beanExpressionResolver =
+                    ((ConfigurableListableBeanFactory) beanFactory).getBeanExpressionResolver();
+            // 裸 BeanFactory（未经 AbstractApplicationContext 预处理）没有解析器，
+            // 此时保留 setBeanClassLoader 装好的那个，避免解析 ${}/#{} 时 NPE
+            if (beanExpressionResolver != null) {
+                this.resolver = beanExpressionResolver;
+            }
             this.expressionContext = new BeanExpressionContext((ConfigurableListableBeanFactory) beanFactory, listenerScope);
         }
     }
@@ -234,6 +242,11 @@ public class EasyScheduledConfigurerFactory implements EasyScheduledConfigurer, 
      * @return the object
      */
     public Object resolveExpression(String value) {
+        // Spring 7 的 StandardBeanExpressionResolver 不再判断 "#{" 前缀，传什么都会按 SpEL 解析；
+        // cron/固定频率这类普通字符串必须先挡掉，否则启动时直接 "Expression parsing failed"
+        if (value == null || this.resolver == null || !value.contains(EXPRESSION_PREFIX)) {
+            return value;
+        }
         return this.resolver.evaluate(resolve(value), this.expressionContext);
     }
 
@@ -266,10 +279,15 @@ public class EasyScheduledConfigurerFactory implements EasyScheduledConfigurer, 
         if (resolved instanceof Boolean) {
             result = (Boolean) resolved;
         } else if (resolved instanceof String) {
-            result = Boolean.parseBoolean((String) resolved);
+            // 库里 schedule_enabled 习惯存 1/0，SpEL 关掉后原始字符串会直接走到这里
+            String text = ((String) resolved).trim();
+            result = "1".equals(text) || Boolean.parseBoolean(text);
+        } else if (resolved instanceof Number) {
+            // #{1} 之类的 SpEL 结果
+            result = ((Number) resolved).intValue() != 0;
         } else if (resolved != null) {
             throw new IllegalStateException(
-                    "[Swak-Job] The must resolve to a Boolean or a String that can be parsed as a Boolean. "
+                    "[Swak-Job] The must resolve to a Boolean, a Number or a String that can be parsed as a Boolean. "
                             + "Resolved to [" + resolved.getClass() + "] for [" + value + "]");
         }
         return result;
