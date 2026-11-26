@@ -125,6 +125,11 @@ public class OperateLogInterceptor extends SwakAdviceSupport {
     }
 
     private static boolean isIgnoreArgs(Object object) {
+        // 方法参数为 null 时直接判为「需要记录」，否则 getClass() 抛 NPE，
+        // 会被 logHandler 的兜底 catch 吞掉，导致这条操作日志整体丢失
+        if (object == null) {
+            return false;
+        }
         Class<?> clazz = object.getClass();
         // 处理数组的情况
         if (clazz.isArray()) {
@@ -220,6 +225,8 @@ public class OperateLogInterceptor extends SwakAdviceSupport {
         // 目前，只有管理员，才记录操作日志！所以非管理员，直接调用，不进行记录
         // 记录开始时间
         OperateDataLog operateDataLog = new OperateDataLog();
+        // 内容先落好：失败分支也要带上操作内容，否则 logScope=FAIL 的日志只有错误码
+        operateDataLog.setContent(content);
         Long startTime = System.currentTimeMillis();
         try {
             // 执行原有方法
@@ -236,12 +243,15 @@ public class OperateLogInterceptor extends SwakAdviceSupport {
                 }
             }
             // 记录正常执行时的操作日志
-            operateDataLog.setContent(content);
             this.logHandler(operation, method, args, startTime, operateDataLog, result, null);
             return result;
         } catch (Throwable exception) {
+            // invoker 会把原始异常包成 ThrowableWrapper（外层 invoke 再拆包重抛），
+            // 这里不拆的话 instanceof BaseException 永远不成立，业务错误码会被记成 BIZ_ERROR
+            Throwable cause = exception instanceof ThrowableWrapper
+                    ? ((ThrowableWrapper) exception).getOriginal() : exception;
             if (!LogScopeEnum.isSuccess(operation.getLogScope())) {
-                this.logHandler(operation, method, args, startTime, operateDataLog, null, exception);
+                this.logHandler(operation, method, args, startTime, operateDataLog, null, cause);
             }
             throw exception;
         }
@@ -356,9 +366,10 @@ public class OperateLogInterceptor extends SwakAdviceSupport {
         if(ArrayUtils.isNotEmpty(parameterTypes)){
             List<String> parameterName =
                     Arrays.stream(parameterTypes).map(Class::getSimpleName).collect(Collectors.toList());
-            methodNames.add(StringUtils.joinWith(",",parameterName));
+            methodNames.add(StringUtils.join(parameterName, ","));
         }
         methodNames.add(")");
-        return StringUtils.joinWith("",methodNames);
+        // joinWith 的入参是可变参数，直接传 List 会把整个集合 toString 进库（"[类名.方法, (, [String], )]"）
+        return StringUtils.join(methodNames, "");
     }
 }
