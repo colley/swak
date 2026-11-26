@@ -162,11 +162,10 @@ class EasyJobMapperTest {
     }
 
     @Test
-    @DisplayName("查询不到任务时抛 IncorrectResultSize，不会返回 null")
+    @DisplayName("查询不到任务时返回 null，由触发侧打印 not found")
     void findByJobNameMissing() {
         assertThat(mapper.getJdbcTemplate()).isSameAs(jdbcTemplate);
-        org.assertj.core.api.Assertions.assertThatThrownBy(() -> mapper.findByJobName("not-exists"))
-                .isInstanceOf(org.springframework.dao.EmptyResultDataAccessException.class);
+        assertThat(mapper.findByJobName("not-exists")).isNull();
     }
 
     private static EasyJobInfo job(String jobName, long lastTime, long nextTime) {
