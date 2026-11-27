@@ -5,17 +5,13 @@ import com.swak.common.dto.Response;
 import com.swak.common.enums.BasicErrCode;
 import com.swak.common.util.NetUtils;
 import com.swak.license.api.License;
-import com.swak.license.provider.V4License;
 import com.swak.license.spi.config.LicenseManager;
-import com.swak.license.spi.event.LicensePrinter;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import javax.security.auth.x500.X500Principal;
-import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -48,26 +44,10 @@ public class licIdxController {
         Map<String, List<String>> licenseCheckModel = new HashMap<>();
         try {
             licenseCheckModel.put("macAddress", NetUtils.getMacAddress());
-            licenseCheckModel.put("IpAddress", NetUtils.getIpAddress());
+            licenseCheckModel.put("ipAddress", NetUtils.getIpAddress());
         } catch (Exception e) {
             log.error("", e);
         }
         return Response.success(licenseCheckModel);
-    }
-
-    public static void main(String[] args) {
-        License license = new V4License() ;
-        license.setSubject("swak");
-        license.setIssuer(new X500Principal("CN=swak"));
-        license.setHolder(new X500Principal("CN=swak"));
-        Map<String,Object> extra = new HashMap<>();
-        extra.put("processTypeAmount",20);
-        extra.put("eqpAmount",20);
-        extra.put("gatherAmount",-1);
-        license.setExtra(extra);
-        license.setNotAfter(new Date());
-        license.setNotBefore(new Date());
-        final String licenseBanner = LicensePrinter.buildLicenseBanner(license);
-        System.out.println(licenseBanner);
     }
 }
