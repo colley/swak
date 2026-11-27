@@ -50,7 +50,7 @@ public class RequestAgrLocaleResolver extends AbstractLocaleContextResolver {
         this.localeAttributeName = localeAttributeName;
     }
 
-    public void setLangAttributeName(String localeAttributeName) {
+    public void setLangAttributeName(String langAttributeName) {
         this.langAttributeName = langAttributeName;
     }
 
@@ -71,6 +71,7 @@ public class RequestAgrLocaleResolver extends AbstractLocaleContextResolver {
 
     @Override
     public LocaleContext resolveLocaleContext(final HttpServletRequest request) {
+        parseLocaleIfNecessary(request);
         return new TimeZoneAwareLocaleContext() {
             @Override
             public Locale getLocale() {
