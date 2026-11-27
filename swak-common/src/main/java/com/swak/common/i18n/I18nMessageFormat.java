@@ -38,11 +38,4 @@ public class I18nMessageFormat {
     private static boolean isSlf4jFormat(String message) {
         return message.contains("{}");
     }
-
-    public static void main(String[] args) {
-        Object[] saaa = new Object[]{"计时器","1"};
-        System.out.println(format("{}({})",saaa));
-        System.out.println(format("{0}({1})",saaa));
-        System.out.println(format("%s(%s)",saaa));
-    }
 }
