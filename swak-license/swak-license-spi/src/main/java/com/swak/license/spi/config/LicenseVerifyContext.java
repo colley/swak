@@ -46,8 +46,12 @@ public class LicenseVerifyContext {
         return context.getLicense();
     }
     public static LicenseCheckExtra getLicenseCheckExtra(License license) {
-        JSONObject jsonObject = JSON.parseObject(JSON.toJSONString(license.getExtra()));
-        return new LicenseCheckExtra(jsonObject);
+        Object extra = license.getExtra();
+        if (Objects.isNull(extra)) {
+            return new LicenseCheckExtra();
+        }
+        JSONObject jsonObject = JSON.parseObject(JSON.toJSONString(extra));
+        return Objects.isNull(jsonObject) ? new LicenseCheckExtra() : new LicenseCheckExtra(jsonObject);
     }
 
     public static LicenseCheckExtra getLicenseCheckExtra() {
