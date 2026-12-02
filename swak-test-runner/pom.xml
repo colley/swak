@@ -111,6 +111,13 @@
         </dependency>
 
         <!-- 组件以 provided 声明的第三方依赖 -->
+        <!-- swak-dubbo 只用到 dubbo 的 rpc/filter SPI，校验 SPI 注册需要真实的 ExtensionLoader -->
+        <dependency>
+            <groupId>org.apache.dubbo</groupId>
+            <artifactId>dubbo</artifactId>
+            <version>3.3.7</version>
+            <scope>test</scope>
+        </dependency>
         <dependency>
             <groupId>org.redisson</groupId>
             <artifactId>redisson</artifactId>
