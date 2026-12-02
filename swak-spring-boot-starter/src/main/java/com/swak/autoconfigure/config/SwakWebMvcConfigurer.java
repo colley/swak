@@ -8,13 +8,11 @@ import freemarker.template.TemplateModelException;
 import freemarker.template.utility.XmlEscape;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.annotation.Order;
-import org.springframework.http.converter.HttpMessageConverter;
 import org.springframework.stereotype.Component;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.ViewResolverRegistry;
 
 import jakarta.servlet.ServletContext;
-import java.util.List;
 import java.util.Objects;
 
 /**
@@ -52,13 +50,6 @@ public class SwakWebMvcConfigurer implements SwakMvcConfigurer {
 			} catch (TemplateModelException e) {
 				// ingro
 			}
-		}
-	}
-
-	@Override
-	public void extendMessageConverters(List<HttpMessageConverter<?>> converters) {
-		for (HttpMessageConverter<?> messageConverter : converters) {
-			System.out.println(messageConverter);
 		}
 	}
 }

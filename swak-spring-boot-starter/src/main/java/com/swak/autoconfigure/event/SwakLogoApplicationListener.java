@@ -78,11 +78,4 @@ public class SwakLogoApplicationListener implements ApplicationListener<Applicat
         return bannerBuilder.toString();
     }
 
-    public static void main(String[] args) {
-        String bootVersion = SpringBootVersion.getVersion();
-        String springVersion = SpringVersion.getVersion();
-        String jdkVersion = System.getProperty("java.version");
-        System.out.println(bootVersion+" " + springVersion + " "+ jdkVersion);
-    }
-
 }
