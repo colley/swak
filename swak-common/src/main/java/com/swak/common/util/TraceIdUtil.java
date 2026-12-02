@@ -19,6 +19,13 @@ public class TraceIdUtil {
 		TraceIdUtil.tracePre = tracePre;
 	}
 
+	/**
+	 * 非 HTTP 入口（定时任务、MQ 消费等）需要自己生成 traceId 时取当前前缀
+	 */
+	public static String getTracePre() {
+		return tracePre;
+	}
+
 	public static  String getTraceId() {
 		return GetterUtil.getString(MDC.get(TRACE_ID));
 	}
