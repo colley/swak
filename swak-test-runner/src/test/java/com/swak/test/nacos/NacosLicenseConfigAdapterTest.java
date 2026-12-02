@@ -5,6 +5,7 @@ import com.alibaba.nacos.api.config.ConfigService;
 import com.alibaba.nacos.api.config.listener.Listener;
 import com.alibaba.nacos.api.exception.NacosException;
 import com.swak.core.support.SpringBeanFactory;
+import com.swak.license.api.LicenseManagementException;
 import com.swak.license.api.io.Source;
 import com.swak.license.nacos.NacosLicenseConfigAdapter;
 import com.swak.license.spi.config.LicenseVerifyService;
@@ -17,8 +18,10 @@ import org.springframework.context.support.GenericApplicationContext;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
+import java.util.concurrent.ForkJoinPool;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
@@ -146,5 +149,70 @@ class NacosLicenseConfigAdapterTest {
 
         assertThat(adapter.getConfig(DATA_ID, GROUP)).isEqualTo(b64("lic-v1"));
         verify(configService, times(1)).getConfig(any(), any(), anyLong());
+    }
+
+    @Test
+    @DisplayName("Nacos 里还没有该配置时返回 null，但仍注册监听器等待后续下发")
+    void registersListenerWhenConfigMissing() throws NacosException {
+        when(configService.getConfig(DATA_ID, GROUP, 5000L)).thenReturn(null);
+
+        assertThat(adapter.getConfig(DATA_ID, GROUP)).isNull();
+
+        verify(configService).addListener(eq(DATA_ID), eq(GROUP), any(Listener.class));
+    }
+
+    @Test
+    @DisplayName("首次下发（此前没有缓存）只落缓存，不触发重装")
+    void firstPushOnlyCaches() throws Exception {
+        when(configService.getConfig(DATA_ID, GROUP, 5000L)).thenReturn(null);
+        adapter.getConfig(DATA_ID, GROUP);
+
+        ArgumentCaptor<Listener> captor = ArgumentCaptor.forClass(Listener.class);
+        verify(configService).addListener(eq(DATA_ID), eq(GROUP), captor.capture());
+        captor.getValue().receiveConfigInfo(b64("lic-v1"));
+
+        verify(verifyService, never()).reinstall(any());
+        assertThat(adapter.getConfig(DATA_ID, GROUP)).isEqualTo(b64("lic-v1"));
+    }
+
+    @Test
+    @DisplayName("配置被删除推空内容时保留上一次有效证书")
+    void blankPushKeepsPreviousLicense() throws Exception {
+        when(configService.getConfig(DATA_ID, GROUP, 5000L)).thenReturn(b64("lic-v1"));
+        adapter.getConfig(DATA_ID, GROUP);
+
+        ArgumentCaptor<Listener> captor = ArgumentCaptor.forClass(Listener.class);
+        verify(configService).addListener(eq(DATA_ID), eq(GROUP), captor.capture());
+        captor.getValue().receiveConfigInfo("");
+
+        verify(verifyService, never()).reinstall(any());
+        assertThat(adapter.getConfig(DATA_ID, GROUP)).isEqualTo(b64("lic-v1"));
+    }
+
+    @Test
+    @DisplayName("热重装失败只记日志，不把异常抛回 Nacos 回调线程")
+    void reinstallFailureIsSwallowed() throws Exception {
+        when(configService.getConfig(DATA_ID, GROUP, 5000L)).thenReturn(b64("lic-v1"));
+        adapter.getConfig(DATA_ID, GROUP);
+
+        ArgumentCaptor<Listener> captor = ArgumentCaptor.forClass(Listener.class);
+        verify(configService).addListener(eq(DATA_ID), eq(GROUP), captor.capture());
+        when(verifyService.reinstall(any()))
+                .thenThrow(new LicenseManagementException(new IllegalStateException("bad license")));
+
+        assertThatCode(() -> captor.getValue().receiveConfigInfo(b64("lic-v2"))).doesNotThrowAnyException();
+        assertThat(adapter.getConfig(DATA_ID, GROUP)).isEqualTo(b64("lic-v2"));
+    }
+
+    @Test
+    @DisplayName("监听器用公共 ForkJoinPool 执行回调")
+    void listenerUsesCommonPool() throws Exception {
+        when(configService.getConfig(DATA_ID, GROUP, 5000L)).thenReturn(b64("lic-v1"));
+        adapter.getConfig(DATA_ID, GROUP);
+
+        ArgumentCaptor<Listener> captor = ArgumentCaptor.forClass(Listener.class);
+        verify(configService).addListener(eq(DATA_ID), eq(GROUP), captor.capture());
+
+        assertThat(captor.getValue().getExecutor()).isSameAs(ForkJoinPool.commonPool());
     }
 }
