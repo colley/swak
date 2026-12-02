@@ -28,6 +28,11 @@ public class MessageI18nSourceScanners {
             }
             OrderedProperties i18nMessage = new OrderedProperties();
             I18nCode[] enumConstants = scanner.getEnumConstants();
+            // 扫描是按 I18nCode 子类型收集的，接口（如 EnumType）和普通实现类也在其中，
+            // 它们的 getEnumConstants() 为 null，直接 stream 会把整个生成器打成 NPE
+            if (ArrayUtils.isEmpty(enumConstants)) {
+                continue;
+            }
             Arrays.stream(enumConstants).forEach(enumConstant -> {
                 String className = enumConstant.getClass().getName() + "." + enumConstant;
                 i18nMessage.put(className, enumConstant.fallback());
