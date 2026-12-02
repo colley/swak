@@ -53,7 +53,10 @@ public class SwakLicenseAutoConfiguration {
 
     private Source licenseContentSource(LicenseConfigurer licenseConfigurer, LicenseConfigService licenseConfigService) {
         String licenseContent = licenseConfigService.getConfig(licenseConfigurer.getLicenseDataId());
-        return () -> () -> new ByteArrayInputStream(licenseContent.getBytes(Charsets.UTF_8));
+        // 未配置证书内容时给空流，让证书校验按「无效证书」走正常失败分支，
+        // 而不是在 Source#open 里抛 NPE 把真正的失败原因盖掉
+        byte[] content = Optional.ofNullable(licenseContent).orElse("").getBytes(Charsets.UTF_8);
+        return () -> () -> new ByteArrayInputStream(content);
     }
 
     private Source publicKeySource(LicenseConfigurer licenseConfigurer) {

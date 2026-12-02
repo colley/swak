@@ -39,7 +39,12 @@ public class NacosLicenseConfigAdapter {
             String data = dataCache.get(dataId);
             if (StringUtils.isEmpty(data)) {
                 data = nacosConfigManager.getConfigService().getConfig(dataId, group, TIMEOUT_MS);
-                dataCache.put(dataId, data);
+                // Nacos 里没有该配置时返回 null，ConcurrentHashMap 不接受 null 值：
+                // 直接 put 会抛 NPE 并被下面的 catch 吞成「获取异常」，既掩盖了「未配置」，
+                // 又会让后面的监听器注册被跳过，配置后补下发也不会热更新
+                if (Objects.nonNull(data)) {
+                    dataCache.put(dataId, data);
+                }
             }
 
             // 注册动态刷新监听器
@@ -63,11 +68,15 @@ public class NacosLicenseConfigAdapter {
 
                         @Override
                         public void receiveConfigInfo(String configInfo) {
-                            String oldConfigInfo = dataCache.get(dataId);
-                            if (StringUtils.isNotEmpty(oldConfigInfo) && !StringUtils.equals(oldConfigInfo, configInfo)) {
-                                triggerLicenseReinstall(configInfo);
+                            // 配置被删除时 Nacos 会推空内容，此时保留上一次有效证书，
+                            // 否则 dataCache.put 收 null 会在回调线程抛 NPE
+                            if (StringUtils.isNotEmpty(configInfo)) {
+                                String oldConfigInfo = dataCache.get(dataId);
+                                if (StringUtils.isNotEmpty(oldConfigInfo) && !StringUtils.equals(oldConfigInfo, configInfo)) {
+                                    triggerLicenseReinstall(configInfo);
+                                }
+                                dataCache.put(dataId, configInfo);
                             }
-                            dataCache.put(dataId, configInfo);
                         }
                     };
 
