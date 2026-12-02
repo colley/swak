@@ -33,7 +33,7 @@ public class SwakHttpInterceptor implements SwakInterceptor {
 	}
 
 	public SwakHttpInterceptor() {
-		this("__UNSET__", "swak", "userId");
+		this("__UNSET__", "userId", "swak");
 	}
 
 	@Override
@@ -50,7 +50,7 @@ public class SwakHttpInterceptor implements SwakInterceptor {
 		// 生成请求时间
 		long requestTime = System.currentTimeMillis();
 		String requestUserId = request.getHeader(Optional.ofNullable(this.userKey).orElse("userId"));
-		if (StringUtils.isBlank(requestUserId)) {
+		if (StringUtils.isNotBlank(requestUserId)) {
 			RequestContext.getContext().setRequestUserId(requestUserId);
 		}
 		String trxId = request.getParameter("trxId");
