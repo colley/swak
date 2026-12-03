@@ -213,7 +213,7 @@ public abstract class WhereWrapper<Children extends WhereWrapper<Children>> exte
 
     @Override
     public <R> Children groupBy(boolean condition, SFunction<R, ?>... columns) {
-        if (ArrayUtils.isEmpty(columns)) {
+        if (!condition || ArrayUtils.isEmpty(columns)) {
             return getChildren();
         }
         expression.add(GROUP_BY, StringSqlSegment.apply(columns.length == 1 ?
@@ -223,7 +223,7 @@ public abstract class WhereWrapper<Children extends WhereWrapper<Children>> exte
 
     @Override
     public <R> Children orderBy(boolean condition, boolean isAsc, SFunction<R, ?>... columns) {
-        if (ArrayUtils.isEmpty(columns)) {
+        if (!condition || ArrayUtils.isEmpty(columns)) {
             return getChildren();
         }
         for (SFunction<R, ?> column : columns) {

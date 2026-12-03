@@ -263,7 +263,7 @@ public abstract class WhereStrWrapper<Children extends WhereStrWrapper<Children>
 
     @Override
     public Children groupBy(boolean condition, String... columns) {
-        if (ArrayUtils.isEmpty(columns)) {
+        if (!condition || ArrayUtils.isEmpty(columns)) {
             return getChildren();
         }
         expression.add(GROUP_BY, StringSqlSegment.apply(columns.length == 1 ?
@@ -273,7 +273,7 @@ public abstract class WhereStrWrapper<Children extends WhereStrWrapper<Children>
 
     @Override
     public Children orderBy(boolean condition, boolean isAsc, String... columns) {
-        if (ArrayUtils.isEmpty(columns)) {
+        if (!condition || ArrayUtils.isEmpty(columns)) {
             return getChildren();
         }
         for (String column : columns) {
