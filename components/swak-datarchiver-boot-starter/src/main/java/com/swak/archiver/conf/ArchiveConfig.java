@@ -12,8 +12,8 @@ import lombok.Data;
 @Data
 public class ArchiveConfig implements DTO {
 
-	/** where条件*/
-	private String where = "1=1";
+	/** where条件（需带上 where 关键字，拼 SQL 时直接接在表名后面）*/
+	private String where = "where 1=1";
 
 	/** 每次limit取行数据归档处理）*/
 	private Integer limit;
