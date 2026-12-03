@@ -3,6 +3,7 @@ package com.swak.archiver.executor;
 import com.swak.archiver.ArchiveHandler;
 import com.swak.archiver.common.SwakTemplateExecutor;
 import com.swak.archiver.notify.ArchiveMonitor;
+import com.swak.archiver.spi.AnalyzeTableHandler;
 import com.swak.archiver.spi.CountHandler;
 import com.swak.archiver.spi.ExecuteMysqlHandler;
 import com.swak.archiver.spi.MaxIdHandler;
@@ -18,6 +19,8 @@ public class MysqlArchiverEngineExecutor extends ArchiverEngineExecutor{
         add(new CountHandler());
         add(new MaxIdHandler());
         add(new ExecuteMysqlHandler());
+        // 归档/删除完成后做表碎片优化，config.analyze 未配置时是空操作
+        add(new AnalyzeTableHandler());
     }};
 
     public MysqlArchiverEngineExecutor(SwakTemplateExecutor executor, ArchiveMonitor monitor) {
