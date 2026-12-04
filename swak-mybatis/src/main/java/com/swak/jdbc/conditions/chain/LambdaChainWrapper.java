@@ -78,7 +78,7 @@ public class LambdaChainWrapper<T> extends AbstractChainWrapper<T, String, Lambd
     @Override
     public LambdaChainWrapper<T> from(String tableName, String tableAlias) {
         getWrapper().from(tableName,tableAlias);
-        return null;
+        return this;
     }
 
     @Override

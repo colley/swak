@@ -495,9 +495,25 @@ public abstract   class AbstractChainWrapper<T, R, Children extends AbstractChai
         return typedThis;
     }
 
+    /**
+     * 连表条件委托。
+     * <p>底层 wrapper 会新建一个子 wrapper 装 ON 条件，而链式 API 的回调参数是链本身。
+     * 回调期间必须把 {@link #wrapperChildren} 切到子 wrapper，并把子 wrapper 作为回调首参传出去；
+     * 否则链上的 {@code on.eq(...)} 会落到主 wrapper，拼出 {@code LEFT JOIN ... ON  WHERE (...)}——
+     * ON 后面是空的（SQL 语法错误），条件跑到 WHERE 里还把左连接变成了内连接。</p>
+     */
     @Override
+    @SuppressWarnings("unchecked")
     public <T1> Children join(SqlKeyword keyWord, Class<T1> clazz, String alias, BiConsumer<AbstractLambdaWrapper<T, ?>, Children> consumer) {
-        getWrapper().join(keyWord,clazz,alias,(v,v1)->consumer.accept(getWrapper(),typedThis));
+        getWrapper().join(keyWord, clazz, alias, (on, e) -> {
+            final Param outer = wrapperChildren;
+            wrapperChildren = (Param) on;
+            try {
+                consumer.accept(on, typedThis);
+            } finally {
+                wrapperChildren = outer;
+            }
+        });
         return typedThis;
     }
 }
