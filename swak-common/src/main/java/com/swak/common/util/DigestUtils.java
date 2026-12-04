@@ -25,7 +25,7 @@ public final class DigestUtils {
 			while ((readCount = input.read(buf)) > 0) {
 				md.update(buf, 0, readCount);
 			}
-			return new String(md.digest());
+			return toHex(md.digest());
 		} catch (Exception e) {
 			log.error(e.getMessage(), e);
 		}
@@ -51,19 +51,21 @@ public final class DigestUtils {
 			// 使用指定的字节更新摘要
 			mdInst.update(b);
 			// 获得密文
-			byte[] data = mdInst.digest();
-			// 把密文转换成十六进制的字符串形式
-			int l = data.length;
-			char[] out = new char[l << 1];
-			for (int i = 0, j = 0; i < l; i++) {
-				out[j++] = HEX_CHARS[(0xF0 & data[i]) >>> 4];
-				out[j++] = HEX_CHARS[0x0F & data[i]];
-			}
-			return new String(out);
+			return toHex(mdInst.digest());
 		} catch (Exception e) {
 			log.error(e.getMessage(), e);
 			return null;
 		}
+	}
+
+	private static String toHex(byte[] data) {
+		int l = data.length;
+		char[] out = new char[l << 1];
+		for (int i = 0, j = 0; i < l; i++) {
+			out[j++] = HEX_CHARS[(0xF0 & data[i]) >>> 4];
+			out[j++] = HEX_CHARS[0x0F & data[i]];
+		}
+		return new String(out);
 	}
 
 }

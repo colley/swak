@@ -21,6 +21,9 @@ public class LocalTypeRepository {
         return typeRepository.get(enumTypeName.toLowerCase());
     }
     public static List<SelectDataVo> findLocalEnumTypeCode(String enumTypeName,String category) {
+        if (StringUtils.isEmpty(enumTypeName)) {
+            return Collections.emptyList();
+        }
         enumTypeName = enumTypeName.replaceAll("_","");
         Class<? extends  EnumType> enumTypeClass = getEnumTypeClass(enumTypeName);
         if(Objects.isNull(enumTypeClass)) {
