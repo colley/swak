@@ -8,7 +8,9 @@
 
 ## 简介
 
-SWAK架构基于 Spring Boot2构建微服务架构，集成通用的基础技术模块和业务模块，快速搭建可直接部署。统一的接口出入参和公共规范，支持多环境多机房，支持多业务多场景扩展点，支持容错，限流，隔离，兜底，支持接口监控业务监控。集成通用工具类，支持白名单，穿越预演能力。
+SWAK is a microservice framework built on Spring Boot 4 (JDK 17), bundling common infrastructure and business modules so an application can be built and deployed quickly. It provides unified request/response contracts and conventions, multi-environment and multi-datacenter support, extension points for multiple businesses and scenarios, fault tolerance, rate limiting, isolation and fallback, plus API and business monitoring. Common utilities, whitelisting and dry-run capabilities are included.
+
+Error codes are documented in the Chinese [README.md](README.md); the unified codes are defined by `com.swak.common.enums.BasicErrCode` and implement `com.swak.common.enums.IResultCode`.
 
 SWAK分为三个部分，SWAK架构、SWAK组件以及SWAK脚手架。
 
