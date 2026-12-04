@@ -86,27 +86,18 @@ public final class JacksonUtils {
 
     public static <T> List<T> parseArray(String json, Class<T> cls) {
         try {
-            return mapper.readValue(json, new TypeReference<List<T>>() {
-            });
+            return mapper.readValue(json, mapper.getTypeFactory().constructCollectionType(List.class, cls));
         } catch (JacksonException var3) {
             throw new SwakException(var3);
         }
     }
 
     public static <T> T parseObject(byte[] json, Class<T> cls) {
-        try {
-            return parseObject(StringUtils.toEncodedString(json, Charset.forName("UTF-8")), cls);
-        } catch (Exception var3) {
-            throw new SwakException(var3);
-        }
+        return parseObject(StringUtils.toEncodedString(json, Charset.forName("UTF-8")), cls);
     }
 
     public static <T> T parseObject(byte[] json, Type cls) {
-        try {
-            return parseObject(StringUtils.toEncodedString(json, Charset.forName("UTF-8")), cls);
-        } catch (Exception var3) {
-            throw new SwakException(var3);
-        }
+        return parseObject(StringUtils.toEncodedString(json, Charset.forName("UTF-8")), cls);
     }
 
     public static <T> T parseObject(InputStream inputStream, Class<T> cls) {
@@ -118,11 +109,7 @@ public final class JacksonUtils {
     }
 
     public static <T> T parseObject(byte[] json, TypeReference<T> typeReference) {
-        try {
-            return parseObject(StringUtils.toEncodedString(json, Charset.forName("UTF-8")), typeReference);
-        } catch (Exception var3) {
-            throw new SwakException(var3);
-        }
+        return parseObject(StringUtils.toEncodedString(json, Charset.forName("UTF-8")), typeReference);
     }
 
     public static <T> T parseObject(String json, Class<T> cls) {

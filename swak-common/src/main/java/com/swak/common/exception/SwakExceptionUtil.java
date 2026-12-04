@@ -96,6 +96,7 @@ public final class SwakExceptionUtil {
 
     private static void getCauseStackTrace(StringBuffer sb, Throwable cause) {
         if (null != cause) {
+            sb.append("\nCaused by: ").append(cause);
             StackTraceElement[] trace = cause.getStackTrace();
 
             for (int i = 0; i < trace.length; i++) {
