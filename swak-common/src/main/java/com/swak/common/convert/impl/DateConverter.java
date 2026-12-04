@@ -58,7 +58,7 @@ public class DateConverter implements Converter<Date> {
         if (value instanceof Date) {
             return wrap((Date) value);
         }
-        Date wrapDateTime = wrapDateTime(ConvertUtil.toStr(value,dataFormats));
+        Date wrapDateTime = wrapDateTime(ConvertUtil.toStr(value,dataFormats), dataFormats);
         if (Objects.nonNull(wrapDateTime)) {
             return wrap(wrapDateTime);
         }
@@ -96,6 +96,10 @@ public class DateConverter implements Converter<Date> {
             String format = Converter.getGlobalDateFormat();
             if (ArrayUtils.isNotEmpty(dataFormats)) {
                 format = dataFormats[0];
+            }
+            if (StringUtils.isEmpty(format)) {
+                // 没有可用格式时按内容自动识别纯日期 / 日期时间，避免直接返回 null
+                return DateTimeUtils.string2Date(time);
             }
             return DateTimeUtils.string2Date(time, format);
         } catch (Exception e) {

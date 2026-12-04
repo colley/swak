@@ -23,6 +23,25 @@ public class OrderedProperties extends Properties {
         return linkedHashMap.get(key);
     }
 
+    /**
+     * {@link Properties#getProperty} 读的是 {@code Hashtable} 内部表，而本类只写了有序 Map，
+     * 不重写会恒返回 {@code null}（表现为「配置项明明存在却取不到」）。
+     */
+    @Override
+    public String getProperty(String key) {
+        Object value = linkedHashMap.get(key);
+        if (value instanceof String) {
+            return (String) value;
+        }
+        return super.getProperty(key);
+    }
+
+    @Override
+    public String getProperty(String key, String defaultValue) {
+        String value = getProperty(key);
+        return value != null ? value : defaultValue;
+    }
+
     @Override
     public Object remove(Object key) {
         return linkedHashMap.remove(key);

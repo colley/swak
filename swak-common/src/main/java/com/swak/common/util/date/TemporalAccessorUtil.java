@@ -6,6 +6,7 @@ import org.apache.commons.lang3.StringUtils;
 import java.time.*;
 import java.time.chrono.Era;
 import java.time.format.DateTimeFormatter;
+import java.time.temporal.ChronoField;
 import java.time.temporal.TemporalAccessor;
 import java.time.temporal.TemporalField;
 import java.time.temporal.UnsupportedTemporalTypeException;
@@ -75,7 +76,10 @@ public class TemporalAccessorUtil extends TemporalUtil {
         if (StringUtils.isEmpty(timeStr)) {
             return null;
         }
-        LocalDateTime localDateTime = LocalDateTime.parse(timeStr, dateTimeFormatter);
+        // 纯日期格式（如 yyyy-MM-dd）取不到 LocalDateTime，按当天 00:00:00 处理
+        LocalDateTime localDateTime = dateTimeFormatter.parse(timeStr).isSupported(ChronoField.HOUR_OF_DAY)
+                ? LocalDateTime.parse(timeStr, dateTimeFormatter)
+                : LocalDate.parse(timeStr, dateTimeFormatter).atStartOfDay();
         return Date.from(localDateTime.atZone(ZoneId.systemDefault()).toInstant());
     }
 
