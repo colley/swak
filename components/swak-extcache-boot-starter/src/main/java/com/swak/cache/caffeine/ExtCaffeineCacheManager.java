@@ -79,9 +79,17 @@ public class ExtCaffeineCacheManager extends AbstractCacheManager {
 			instance.maximumWeight(caffeineOop.getMaximumWeight());
 			instance.weigher((Weigher<Object, Object>) (key, value) -> 1);
 		}
-		// 刷新机制
+		// 刷新机制：Caffeine 的 refreshAfterWrite 只对 LoadingCache 生效，
+		// 没配 CacheLoader 仍按普通 Cache 构建会抛 "refreshAfterWrite requires a LoadingCache"，
+		// 整个容器起不来。这里退化成「不刷新」并告警，把启动失败换成可见的配置提示。
 		int refreshAfterWrite = caffeineOop.getRefreshAfterWrite();
-		if (refreshAfterWrite > 0) {
+		boolean refreshEnabled = refreshAfterWrite > 0 && this.cacheLoader != null;
+		if (refreshAfterWrite > 0 && !refreshEnabled) {
+			log.warn("[Swak-Cache] refreshAfterWrite={} requires a CacheLoader, but none was configured"
+					+ " (cacheLoader4Refresh={}); the refresh setting is ignored", refreshAfterWrite,
+					caffeineOop.getCacheLoader4Refresh());
+		}
+		if (refreshEnabled) {
 			instance.refreshAfterWrite(Duration.of(refreshAfterWrite, caffeineOop.getTimeUnit4Refresh()));
 		}
 		// 统计(命中率等)信息
@@ -116,7 +124,8 @@ public class ExtCaffeineCacheManager extends AbstractCacheManager {
 			// default
 			log.debug("[Swak-Cache] CaffeineValueQuoteType used -> {}", valueQuoteType);
 		}
-		return instance.build();
+		// 开了刷新就必须以 LoadingCache 形式构建，否则 Caffeine 会在 build() 时直接拒绝
+		return refreshEnabled ? instance.build(this.cacheLoader) : instance.build();
 	}
 
 	/**

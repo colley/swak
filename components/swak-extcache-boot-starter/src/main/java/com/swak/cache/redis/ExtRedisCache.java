@@ -36,6 +36,8 @@ public class ExtRedisCache extends AbstractValueAdaptingCache {
 		Assert.notNull(name, "[Swak-Cache] name is required; it must not be null");
 		this.name = name;
 		this.cache = cache;
+		// 之前漏了这句：构造器传进来的过期时间被直接丢弃，Redis 里的 key 永远不过期。
+		this.entryTimeout = entryTimeout;
 	}
 
 	@Override
@@ -74,11 +76,17 @@ public class ExtRedisCache extends AbstractValueAdaptingCache {
 	@SuppressWarnings("unchecked")
 	@Override
 	public <T> T get(Object key, Callable<T> valueLoader) {
-		T oldValue = (T) lookup(key);
-		if (oldValue == null) {
-			oldValue = (T) new LoadFunction(valueLoader).apply(key);
+		Object cached = lookup(key);
+		if (cached != null) {
+			return (T) fromStoreValue(cached);
 		}
-		return (T) fromStoreValue(oldValue);
+		// 加载出来的值必须回写：Cache#get(Object, Callable) 的语义就是「没有就加载并缓存」，
+		// 只加载不写回会让 sync=true 的方法每次都穿透到真实数据源，缓存形同虚设。
+		Object value = fromStoreValue(new LoadFunction(valueLoader).apply(key));
+		if (value != null) {
+			put(key, value);
+		}
+		return (T) value;
 	}
 
 	@Override
