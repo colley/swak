@@ -5,6 +5,7 @@
 	<a href="https://search.maven.org/search?q=g:io.gitee.mcolley%20a:swak*"><img src="https://img.shields.io/maven-central/v/io.gitee.mcolley/swak-core.svg"></a>
 	<a href="https://github.com/colley/swak/blob/main/LICENSE"><img src="https://img.shields.io/github/license/mashape/apistatus.svg"></a>
 </p>
+<p align="center"><b>简体中文</b> | <a href="README.en.md">English</a></p>
 
 ## 简介
 
@@ -50,6 +51,52 @@ SWAK 分为三个部分：SWAK 架构、SWAK 组件以及 SWAK 脚手架。
 > export JAVA_HOME=/path/to/jdk-17
 > ./mvnw clean install -DskipTests
 > ```
+
+### 快速开始
+
+引入 starter 后无需额外配置即可启动，自动装配入口为 `com.swak.autoconfigure.spring.configuration.SwakAutoConfiguration`：
+
+``` java
+@SpringBootApplication
+public class Application {
+
+    public static void main(String[] args) {
+        SpringApplication.run(Application.class, args);
+    }
+}
+```
+
+Controller 统一返回 `Response<T>`，异常交给框架的全局处理器转成标准响应：
+
+``` java
+@RestController
+@RequestMapping("/order")
+public class OrderController {
+
+    @GetMapping("/{id}")
+    public Response<Order> detail(@PathVariable Long id) {
+        // 断言失败抛 ArgumentException，错误码 PARAM_MISS(1001)
+        SwakAssert.notNull(id, "id 不能为空");
+        return Response.success(orderService.get(id));
+    }
+}
+```
+
+启动后用内置端点确认装配结果：`GET /healthCheck`、`GET /monitor/runtime`、`GET /dictionary/localDict?category=xxx`。
+
+> **`SystemEnvironmentConfigurable` 需要应用自己注册**，它不是自动 Bean。缺少它时本地枚举字典不会注册（只打 warn），`swak-job-boot-starter` 的调度器也不会装配。通常在启动类里声明即可：
+>
+> ``` java
+> @Bean
+> public SystemEnvironmentConfigurable swakEnvironment() {
+>     SystemEnvironmentConfigurable env = new SystemEnvironmentConfigurable();
+>     env.setBasePackage("com.example");    // 枚举扫描根包
+>     env.setInitializeLocalType(true);     // 打开本地枚举注册
+>     return env;
+> }
+> ```
+
+自动配置清单、扩展点、异步线程池、国际化与各组件的完整用法见 [`swak-spring-boot-starter/README.md`](swak-spring-boot-starter/README.md)。
 
 ### 模块说明
 

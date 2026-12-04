@@ -1,12 +1,22 @@
-# SWAK使用说明手册
+# SWAK Spring Boot Starter 使用说明
 
-## SWAK概要
+> 版本 v3.0.0 · JDK 17 · Spring Boot 4.1.1
 
-SWAK架构基于 Spring Boot2构建微服务架构，集成通用的基础技术模块和业务模块，快速搭建可直接部署。统一的接口出入参和公共规范，支持多环境多机房，支持多业务多场景扩展点，支持容错，限流，隔离，兜底，支持接口监控业务监控。集成通用工具类，支持白名单，穿越预演能力。
+## 一、模块定位
 
-### Latest Version: [![Maven Central](https://img.shields.io/maven-central/v/io.gitee.mcolley/swak-core.svg)](https://search.maven.org/search?q=g:io.gitee.mcolley%20a:swak*)
+`swak-spring-boot-starter` 是 SWAK 的自动装配入口，聚合 `swak-common`、`swak-core`、`swak-i18n`，并依赖 `spring-boot-starter-webmvc`。引入后即可获得：
 
-```xml
+- 统一响应 `Response<T>` / `Result<T>` 与全局错误码 `BasicErrCode`
+- 国际化（`ResultMessages` / `DictMessages`）与 `Lang` 语言参数解析
+- `EnumType` 枚举体系、`@EnumValid` 校验、本地枚举字典
+- 多场景扩展点（`ExtensionPoint` + `@Extension` + `ExtensionExecutor`）
+- 异步线程池、事件总线线程池与线程池监控
+- 内置健康检查、JVM 监控、字典查询端点
+- `@EnableWebMvc`、`@EnableAspectJAutoProxy` 与 `SwakMvcConfigurer` 委派
+
+## 二、快速开始
+
+``` xml
  <dependency>
     <groupId>io.gitee.mcolley</groupId>
     <artifactId>swak-bom</artifactId>
@@ -17,290 +27,317 @@ SWAK架构基于 Spring Boot2构建微服务架构，集成通用的基础技术
 
  <dependency>
     <groupId>io.gitee.mcolley</groupId>
-     <artifactId>swak-spring-boot-starter</artifactId>
+    <artifactId>swak-spring-boot-starter</artifactId>
  </dependency>
-
 ```
 
-### 依赖中间件版本
+启动类无需额外注解，`SwakAutoConfiguration` 会扫描 `com.swak` 包并装配内置组件：
 
-
-| 中间件名称    | 版本           | 备注        |
-| ------------- | -------------- | ----------- |
-| `spring boot` | 2.3.12.RELEASE | spring boot |
-
-### 使用说明文档
-
-#### 一、实体类定义
-
-1. vo层继承com.swak.frame.dto.base.VO 命名规则 xxVo
-2. 数据库Entity继承com.swak.frame.dto.base.Entity 命名规则 xxEntity
-3. 查询等入参实体继承Query,命名规则 xxReq/xxQuery
-4. 分页继承PageInfo，分页返回统一的数据结构Pagination
-   ```java
-   private Listt list;
-   private PageInfo page;
-   ```
-5. 有更新操作的请求继承Command，命名规则 xxCommand/xxCmd
-
-#### 二、返回数据结构
-
-1. 通使用Response返回统一的数据结构。
-
-```java
-  private Integer code;
-  private String msg;
-  private T data;
-  //使用方式
-  Response.success(xx);
-  Response.fail(IResultCode)
-```
-
-2. 使用统一的相应code，所有定义的code必须实现IResultCode接口，可以用于返回msg的国际化。
-
-```java
-   public enum BasicErrCode implements IResultCode {
-   SUCCESS(0, "请求成功~"),
-   USER_NO_LOGIN(401, "您未登录，请先登录~"),
-   SWAK_ERROR(900, "系统异常，稍后再试~"),
-   BIZ_ERROR(902, "业务异常，请稍后再试~"),
-   INVALID_PARAMETER(903, "您输入的参数异常~"),
-   ......
-```
-
-3. 定义枚举必须继承EnumType，可以用于入参校验以及国际化。
-   ```java
-      @EnumValid(value = ThresholdCalcType.class,notEmpty = true)
-      private String calcType;
-   ```
-
-#### 三、多场景扩展点
-
-根据多场景的情况增加扩展点：扩展点表示一块逻辑在不同的业务有不同的实现，使用扩展点做接口申明,
-扩展点声明接口：ExtensionPoint 使用@Extension设置不容实现的优先级和多场景标签 扩展的服务需要继承扩展点声明接口ExtensionPoint。
-
-```java
-
-	@Inherited
-    @Retention(RetentionPolicy.RUNTIME)
-    @Target({ ElementType.TYPE })
-    @Component
-    public @interface Extension {
-        //业务编码
-        String bizId() default BizScenario.DEFAULT_BIZ_ID;
-        //case
-        String useCase() default BizScenario.DEFAULT_USE_CASE;
-        //场景
-        String scenario() default BizScenario.DEFAULT_SCENARIO;
+``` java
+@SpringBootApplication
+public class Application {
+    public static void main(String[] args) {
+        SpringApplication.run(Application.class, args);
     }
-```
-
-通过ExtensionExecutor执行扩展点服务：
-自动计算UCL例子：
-
-```java
-   @Extension(bizId = StatisticExtPtCalculate.BIZ_ID, useCase = "TARGET_CONSTANT")
-   public class TargetConstantCalculate implements StatisticExtPtCalculate {
-      @Override
-      public Double calcAboveValue(StatDetectionDataAvgAndStdVo source, CalcTypeValue calcValue) {
-         Double target = source.getTarget();
-         if (Objects.isNull(target) || target.isNaN()) {
-            return null;
-         }
-         ....
-      }
-
-   BizScenario bizScenario = BizScenario.valueOf(StatisticExtPtCalculate.BIZ_ID, conf.getType());
-     Double ucl = extensionExecutor.execute(StatisticExtPtCalculate.class, bizScenario,
-   extPt -> extPt.calcBelowValue(avgAndStd,conf));
-```
-
-#### 四、excel导入导出
-
-封装了easyExcel，统一表头样式和导入提供统一的校验
-
-通过Spring Boot的autoConfig机制进行加载，无需手动配置，只需要添加如下依赖即可：
-
-```xml
-       	<dependency>
-            <groupId>io.gitee.mcolley</groupId>
-            <artifactId>swak-excel-boot-starter</artifactId>
-        </dependency>
-```
-
-- 导出Excel
-
-```java
-        ExcelWriteData<UserExcel> excelWriteData = new ExcelWriteData<>();
-        excelWriteData.setData(new ArrayList<>());
-        for(int i=0;i<50;i++) {
-        excelWriteData.getData().add(new UserExcel("colley"+i,i));
-        }
-        ExcelWriteHandler excelWriteHandler =  ExcelWriteHandler.write(outputStream,UserExcel.class);
-        excelWriteHandler.writeExcelParams(new WriteExcelParams()).doWrite(excelWriteData);
-```
-
-- 动态设置表头，使用占位符 $ {xx} 方式实现动态表头
-
-```java
-
-    @Data
-    @AllArgsConstructor
-    public class UserExcel extends BaseRow {
-        @ExcelProperty(value = "${name}")
-        private String name;
-        ......
-    }
- Map<String,String> dynamicTitleHeader = Maps.newHashMap();
-        dynamicTitleHeader.put("name","Swak测试动态title");
-  
-  excelWriteHandler.dynamicTitleHeader(dynamicTitleHeader).doWrite(excelWriteData);
-```
-
-- 导出多个sheet
-
-```java
-  List<ExcelWriteData<?>> excelWriteDataList = Lists.newArrayList();
-  excelWriteDataList.add(new ExcelWriteData(sheetName));
-  excelWriteHandler.head(Class<?>... headClazzArray).doWrite(excelWriteDataList);
-```
-
-##### 导入Excel
-
-- 单个sheetName导入
-
-```java
-ExcelReadHandler<UserExcel> excelReadHandler = ExcelReadHandler.read(file);
-return excelReadHandler.head(UserExcel.class)
-.readExcelParams(new ReadExcelParams())
-.addBizValidator(item->dictionaryService.validate(command, item)) //业务逻辑检验
-.doRead((sheetData)->dictionaryService.importRegister(command, sheetData)); //导入逻辑
-```
-
-- 多个sheetName导入
-
-#### 五、嵌入式任务调度
-
-嵌入式任务调度，采用数据库锁的方式实现任务调度，支持分布式和本地调度。支持配置中心设置开关
-
-```xml
-        <dependency>
-            <groupId>io.gitee.mcolley</groupId>
-            <artifactId>swak-easyjob-boot-starter</artifactId>
-        </dependency>
-
-```
-
-支持分布式任务调度和兼容集成spring只有的调度。
-
-```java
-
-@Documented
-@Target({java.lang.annotation.ElementType.TYPE})
-@Retention(RetentionPolicy.RUNTIME)
-@Component
-public @interface SwakScheduled {
-
-    /**
-     * 支持Spell表达式
-     * @return
-     */
-    String  enabled() default  "";
-  
-    /**
-     * 支持Spell表达式和配置中心配置
-     */
-    String enabled() default "";
-    @AliasFor(annotation = Component.class, attribute = "value")
-    String value() default "";
-    /**
-     * Cron 表达式.
-     */
-    String[] cron() default {};
-    /**
-     * Fixed rate long [ ].
-     */
-    long[] fixedRate() default {};
-    /**
-     * Params string [ ].
-     */
-    String[] params() default {};
-    /**
-     * Unit time unit.
-     */
-    TimeUnit unit() default TimeUnit.MILLISECONDS;
-    /**
-     * Job name string.
-     */
-    String jobName() default "";
-    /**
-     * 是否分布式执行
-     */
-    boolean distributed() default true;
-    /**
-     * Sharding count int.
-     */
-    int shardingCount() default 1;
 }
-    
 ```
 
-通过使用SwakScheduled和 job实现EasyJobHandler接口
+### 运行环境
 
-例子：
+名称 | 版本 | 备注
+------ | ---- | ----
+`JDK` | 17 | 编译与运行均要求 JDK 17+
+`spring boot` | 4.1.1 | 基础框架
+`spring cloud` | 2025.1.5 | 微服务组件
+`spring cloud alibaba` | 2025.1.0.0 | Nacos 等
+`jackson` | 3.1.5 | `tools.jackson.*` 命名空间
 
-```java
+## 三、自动配置清单
 
-@Slf4j
-@SwakScheduled(cron ="0/5 * * * * ?",distributed = true,enabled = "${easy.job.user.enabled:true}")
-public class HelloJob implements EasyJobHandler {
-  
+`META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports` 注册了 4 个配置类：
+
+配置类 | 职责 | 生效条件
+------ | ---- | ----
+`SwakAutoConfiguration` | 组件扫描、国际化、拦截器、字典服务、线程池监控 | 默认启用
+`AsyncThreadPoolConfiguration` | 创建 `swakAsyncTaskExecutor` 与 `SwakAsyncConfigurer` | 容器中存在 `AsyncConfigProperties` Bean
+`SwakExtensionAutoConfiguration` | `ExtensionRepository` / `ExtensionFinder` / `ExtensionExecutor` | 默认启用
+`SwakDelegatingMvcConfiguration` | 把 `SwakMvcConfigurer` 委派给 Spring MVC | 默认启用
+
+关键 Bean：
+
+Bean | 说明
+------ | ----
+`SpringBeanFactory` | 静态获取 Bean 的入口，供非 Spring 管理的类使用
+`LocalDictionaryService` | 本地枚举字典查询（可自定义覆盖）
+`SwakCompositeInterceptor` | 汇总所有 `SwakInterceptor`，按 `priority()` 排序执行
+`SwakHttpInterceptor` | 生成/透传 `traceId`，写入 `RequestContext`（userId、appCode、trxId）
+`swakLocaleResolver` | `LocaleCompositeResolver`，默认读取请求参数 `Lang`
+`swakI18nMessageSource` / `messageI18nSource` | 错误码国际化，装配后 `I18nMessageUtil` 即可直接使用
+`i18nDictMessageSource` / `messageI18nDictSource` | 枚举字典国际化，装配后 `I18nDict` 即可直接使用
+`asyncThreadPoolMonitor` | 线程池监控，采样周期 180s
+
+> `SwakAutoConfiguration` 使用 `@ComponentScan("com.swak")`，因此框架包内的 Controller、Handler、Aware 会被一并注册；业务包若也在 `com.swak` 下会被同时扫描到，建议业务使用独立根包。
+
+### 3.1 系统环境配置（可选 Bean）
+
+`SystemEnvironmentConfigurable` 不会自动创建，需要应用自行注册。注册后可解锁本地枚举字典、任务调度环境后缀、`traceId` 前缀、自定义国际化资源等能力：
+
+``` java
+@Bean
+public SystemEnvironmentConfigurable systemEnvironmentConfigurable() {
+    // 参数：扫描包 + 是否注册本地枚举
+    SystemEnvironmentConfigurable config = new SystemEnvironmentConfigurable("com.example", true);
+    config.setDefaultLocale(Locale.SIMPLIFIED_CHINESE);
+    config.setLocaleParamName("Lang");
+    config.setI18nBaseNames("i18n/OrderMessages");
+    config.setSystemAppCode("demo-app");
+    config.setTraceIdPre("demo");
+    return config;
+}
+```
+
+能力 | 依赖的属性
+------ | ----
+本地枚举字典 | `initializeLocalType=true` 且 `basePackages` 非空
+额外错误码资源 | `i18nBaseNames`；字典资源用 `i18nDictNames`
+默认语言 / 语言参数名 | `defaultLocale` / `localeParamName`
+链路标识 | `traceIdPre` / `systemAppCode` / `headerUserKey`（默认 `userId`）
+任务调度应用名 | `appName` + `spring.profiles.active`（local 环境自动加环境后缀）
+
+## 四、内置端点
+
+路径 | 方法 | 说明
+------ | ---- | ----
+`/healthCheck?debug=true` | GET | 健康检查，返回 `pong`；`debug=true` 时打印全部请求头
+`/monitor/memory` | GET | 堆/非堆内存概览
+`/monitor/memoryPool` | GET | 内存分代（MemoryPool）明细
+`/monitor/threads` | GET | 线程列表与状态
+`/monitor/runtime` | GET | JVM 运行时信息
+`/monitor/garbage` | GET | GC 统计
+`/monitor/classloading` | GET | 类加载统计
+`/monitor/niobuffer` | GET | NIO Buffer 池
+`/dictionary/localDict?category=OrderStatus&relation=xxx` | GET | 按枚举类型查询本地字典，`relation` 指定分类字典名（用于回填分类名称）
+`/dictionary/localDict/batch?category=a,b` | POST | 批量查询多个枚举类型
+
+## 五、统一响应与错误码
+
+错误码契约（`IResultCode`）、段位分配、`BasicErrCode` 完整码表、i18n key 规则与自定义错误码模板统一维护在[根目录 README 的「通用 ErrorCode」](../README.md#通用-errorcode)，本节只写 starter 在 Controller 与异常侧的使用方式。
+
+### 5.1 Response / Result
+
+`Result<T>` 实现 `Response<T>`，固定字段为 `code`、`msg`、`data`、`success`、`timestamp`、`traceId`，`isSuccess()` 的判断口径是 `code == 0`。Controller 返回值推荐直接用接口类型 `Response<T>`。
+
+``` java
+// 成功
+Response<User> ok = Response.success(user);
+Result<Void> ok2 = Result.success();
+
+// 失败：不传错误码时走 500，传入错误码则透传对应的 code/msg
+Response<Void> fail = Response.fail(BasicErrCode.PARAM_MISS);
+Result<Void> fail2 = Result.fail(BasicErrCode.DATA_EXISTED);
+```
+
+### 5.2 异常与断言
+
+异常 | 默认错误码
+------ | ----
+`SwakException` | `SWAK_ERROR(999)`，未预期异常
+`BizException` | `BIZ_ERROR(2000)`，可预期业务异常
+`ArgumentException` | `PARAM_INVALID(1000)`；`SwakAssert` 断言用 `PARAM_MISS(1001)`
+`ExcelException` | 无默认码，构造时传入 `ExcelErrCode`
+`DistributedLockException` | 无默认码，构造时显式传入错误码
+
+``` java
+SwakAssert.notNull(orderId, "orderId 不能为空");          // -> PARAM_MISS(1001)
+throw new BizException(BasicErrCode.DATA_STATUS_ERROR);   // -> 2006
+```
+
+业务自定义错误码按段位新增 `IResultCode` 枚举即可（例如订单用 `2100~2199`），枚举模板与国际化示例见根 README。
+
+## 六、枚举与本地字典
+
+枚举实现 `EnumType`，即可参与 `@EnumValid` 校验、本地字典下发与国际化：
+
+``` java
+public enum OrderStatus implements EnumType {
+    CREATED("10", "已创建"),
+    PAID("20", "已支付");
+
+    private final String value;
+    private final String name;
+
+    OrderStatus(String value, String name) {
+        this.value = value;
+        this.name = name;
+    }
+
     @Override
-    public EasyResult<Void> execute(EasyJobContext context) {
-        log.warn("hello easy job>>>>>>>>>>>>>>>>>>>>>>>");
-        return EasyResult.SUCCESS;
+    public String getValue() { return value; }
+
+    @Override
+    public String getName() { return name; }
+
+    @Override
+    public String category() { return "ORDER_STATUS"; }
+}
+```
+
+``` java
+public class OrderQuery {
+    @EnumValid(value = OrderStatus.class, notEmpty = true)
+    private String status;
+}
+```
+
+启动时 `LocalEnumTypeInitializedAware` 会把实现 `EnumType` 的枚举注册进本地仓库，前提是已注册 `SystemEnvironmentConfigurable` 且开启 `initializeLocalType`（否则仅打印告警，不注册）。之后可直接下发前端：
+
+``` bash
+GET /dictionary/localDict?category=OrderStatus
+```
+
+返回 `value` / `name` / `category` / `sortOrder` 列表，`isHidden() = true` 的项会被过滤。
+
+## 七、多场景扩展点
+
+扩展点用于“同一接口在不同业务场景下有不同实现”：
+
+``` java
+public interface PriceCalculator extends ExtensionPoint {
+    BigDecimal calc(Long skuId);
+}
+```
+
+``` java
+@Extension(bizId = "mall", useCase = "price", scenario = "vip")
+public class VipPriceCalculator implements PriceCalculator {
+    @Override
+    public BigDecimal calc(Long skuId) {
+        // VIP 价格逻辑
+        return BigDecimal.ZERO;
     }
 }
-
 ```
 
-##### 初始化启动任务调度
+``` java
+@Autowired
+private ExtensionExecutor extensionExecutor;
 
-- EasyJobConfig说明
+BizScenario scenario = BizScenario.valueOf("mall", "price", "vip");
+BigDecimal price = extensionExecutor.execute(PriceCalculator.class, scenario,
+        calculator -> calculator.calc(skuId));
+```
 
-```java
+- `bizId`、`useCase`、`scenario` 分别对应业务、用例、场景，未指定时使用默认占位符
+- 无返回值场景用 `extensionExecutor.executeVoid(...)`
+- 扩展实现以 `@Component` 注册（`@Extension` 已包含）
 
-public class EasyJobConfig {
-    private String appName;
-    private JdbcTemplate jdbcTemplate;
-    private String jobInfoTableName = "easy_job_info";
-    private String jobLockTableName = "easy_job_lock";
+## 八、异步、线程池与事件总线
 
+容器中存在 `AsyncConfigProperties` Bean 时，自动创建名为 `swakAsyncTaskExecutor` 的线程池，并将其注册为 `@Async` 默认执行器：
+
+``` java
+@Configuration
+public class AsyncConfig {
+
+    @Bean
+    public AsyncConfigProperties asyncConfigProperties() {
+        AsyncProperties properties = new AsyncProperties();
+        properties.setCorePoolSize(8);
+        properties.setMaxPoolSize(32);
+        properties.setQueueCapacity(1000);
+        return properties;
+    }
 }
-
 ```
 
-- 配置文件实例化
+``` java
+@Async
+public void sendMail(String to) {
+    // 由 swakAsyncTaskExecutor 执行
+}
+```
 
-```java
-/**
- * easyJob配置
- * @param jdbcTemplate
- * @return
- */
+默认值：核心线程 2、最大线程 15、队列 600；拒绝策略 `AbortPolicy`，停机时等待任务完成（60s）。异步未捕获异常由 `SwakAsyncConfigurer` 统一记录。
+
+事件总线：定义 `EventBusConfig` Bean 后自动创建 `EventHandlerAdapter`（独立线程池，默认丢弃最旧任务），并纳入线程池监控。
+
+## 九、国际化
+
+默认加载两组资源：
+
+资源基名 | 用途
+------ | ----
+`i18n/ResultMessages` | 错误码消息（`BasicErrCode`、业务错误码）
+`i18n/DictMessages` | 枚举字典名称（`EnumType#getName`）
+
+语言解析顺序由 `LocaleCompositeResolver` 决定，默认读取请求参数 `Lang`（如 `?Lang=zh_CN`），未指定时使用请求头或系统默认 Locale。
+
+自定义方式：
+
+1. `spring.messages.basename` 追加业务资源（默认的 `i18n/ResultMessages`、`i18n/DictMessages` 会自动合并，无需重复声明）
+2. 注册 `SystemEnvironmentConfigurable` Bean 可定制扫描包、默认 Locale、`Lang` 参数名、额外资源名、`traceId` 前缀等
+
+``` properties
+spring.messages.basename=i18n/OrderMessages
+```
+
+## 十、可选组件
+
+按需引入，均为独立 starter，不与核心框架耦合：
+
+组件 | 说明
+------ | ----
+`swak-excel-boot-starter` | Excel/CSV 导入导出（封装 EasyExcel），统一表头与行级校验
+`swak-job-boot-starter` | 嵌入式任务调度（数据库锁，支持分布式/分片/开关）
+`swak-extcache-boot-starter` | 多级缓存（Caffeine + Redis）与延迟队列
+`swak-distributed-lock-boot-starter` | 分布式锁与 `@Lockable`
+`swak-datarchiver-boot-starter` | 数据归档（MySQL / ClickHouse）
+`swak-operatelog-boot-starter` | 操作日志采集
+
+### Excel
+
+``` java
+// 导出
+ExcelWriteHandler.write(response.getOutputStream(), UserExcel.class)
+        .writeExcelParams(new WriteExcelParams())
+        .doWrite(ExcelWriteData.newWriteData(rows, UserExcel.class));
+
+// 导入（含业务校验）
+List<UserExcel> rows = ExcelReadHandler.<UserExcel>read(multipartFile)
+        .head(UserExcel.class)
+        .readExcelParams(new ReadExcelParams())
+        .addBizValidator(dataList -> ValidationResult.success())
+        .doRead(list -> list);
+```
+
+### 任务调度
+
+``` java
+@Slf4j
+@SwakScheduled(cron = "0/5 * * * * ?", distributed = true, enabled = "${swak.job.hello.enabled:true}")
+public class HelloJob implements EasyJobHandler {
+
+    @Override
+    public Response<Void> execute(EasyJobContext context) {
+        log.info("hello job, shard={}/{}", context.getShardingNum(), context.getShardingCount());
+        return Response.success();
+    }
+}
+```
+
+``` java
 @Bean
 public EasyJobConfig easyJobConfig(JdbcTemplate jdbcTemplate) {
-        EasyJobConfig easyJobConfig =  new EasyJobConfig();
-        easyJobConfig.setJdbcTemplate(jdbcTemplate);
-        easyJobConfig.setAppName("appname");
-        return easyJobConfig;
-        }
-
+    EasyJobConfig config = new EasyJobConfig();
+    config.setJdbcTemplate(jdbcTemplate);
+    config.setAppName("demo-app");
+    return config;
+}
 ```
 
-- Mysql脚本
+调度表需提前创建（表名可通过 `EasyJobConfig` 修改）。另外 `EasyJobAutoConfiguration` 依赖 `SystemEnvironmentConfigurable` Bean 读取应用名与环境后缀，未注册时任务调度不会装配：
 
-```sql
+``` sql
 CREATE TABLE `easy_job_info` (
      `id` bigint(20) NOT NULL AUTO_INCREMENT COMMENT '主键ID',
      `app_name` varchar(50) DEFAULT NULL COMMENT '应用名称',
@@ -323,22 +360,40 @@ CREATE TABLE `easy_job_lock` (
      `lock_name` varchar(50) NOT NULL COMMENT '锁名称',
      PRIMARY KEY (`lock_name`,`app_name`) USING BTREE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8 COMMENT='job锁表';
-
 ```
 
-#### 五、其它功能使用
+### 缓存与分布式锁
 
-- 增加基于 spring的RestTemplate的封装SwakRestTemplate，默认OKHttpClient
+``` java
+@ExtCacheable(cacheNames = "user", key = "#id", expireTime = 60, timeUnit = TimeUnit.SECONDS, multiLevel = true)
+public User loadUser(Long id) {
+    return userMapper.selectById(id);
+}
 
-```java
-SwakRestTemplate restTemplate = RestTemplateBuilder.newBuilder().setConnectTimeout(1000)
-.setReadTimeout(1000).setWriteTimeout(2000).build();
-JSONObject resultImpl = restTemplate.postRequest(url,uriVariables,JSONObject.class);
+@Lockable(key = "#orderId", timeToTry = 1000, leaseTime = 5000, timeUnit = TimeUnit.MILLISECONDS)
+public void submit(Long orderId) {
+    // 重复提交保护
+}
 ```
 
-- 增加monitor监控（内存监控、内存分代监控、系统运行时数据监控、垃圾回收已经nioBuffer等）
-- 基 于Eventbus机制的异步处理方案。（分异步和同步等）
-- 基于spring async异步封装。增加统一的线程池来实现spring async和增加线程池的监控。
-- 提供@ExtCacheable多级缓存方案。
-- 基于sql的ID生产器方案。
-- 基于sso+shrio的权限控制解决方案。
+## 十一、其它能力
+
+- `SwakRestTemplate`：统一 HTTP 客户端封装，底层使用 JDK `HttpClient`（不再依赖 httpclient5）
+- `SwakMvcConfigurer`：实现该接口即可参与 MVC 配置，由 `SwakDelegatingMvcConfiguration` 统一委派
+- 监控：`/monitor/*` 端点 + `AsyncThreadPoolMonitor` 线程池指标
+- 事件总线：`EventBusListener` / `EventHandler` + `EventHandlerAdapter`
+- JWT：`JwtTokenUtils`、`SwakAuthenticationFilter`、`SecurityUtils`
+- ID 生成：`IdGeneratorFactory` / `MysqlIdGeneratorFactory`（基于号段表 `id_segment.sql`）
+
+## 十二、构建
+
+``` bash
+export JAVA_HOME=/path/to/jdk-17
+./mvnw -pl swak-spring-boot-starter -am clean install -DskipTests
+```
+
+覆盖率门禁（全仓）：
+
+``` bash
+./mvnw clean verify -Pcoverage-gate -Dcoverage.minimum=0.30
+```
