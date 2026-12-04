@@ -231,4 +231,46 @@ class JacksonUtilsTest {
                 .isInstanceOf(SwakException.class)
                 .satisfies(e -> assertThat(e.getCause()).isNotInstanceOf(SwakException.class));
     }
+
+    @Test
+    @DisplayName("工具类可实例化（保留 public 构造器），且不影响静态 mapper")
+    void instantiable() {
+        assertThat(new JacksonUtils()).isNotNull();
+    }
+
+    @Test
+    @DisplayName("每个反序列化重载的失败分支都包装成 SwakException")
+    void allOverloadsWrapFailure() {
+        byte[] bad = "{".getBytes(StandardCharsets.UTF_8);
+
+        assertThatThrownBy(() -> JacksonUtils.parseObject(bad, JsonFixtures.User.class))
+                .isInstanceOf(SwakException.class);
+        assertThatThrownBy(() -> JacksonUtils.parseObject(bad, (java.lang.reflect.Type) Map.class))
+                .isInstanceOf(SwakException.class);
+        assertThatThrownBy(() -> JacksonUtils.parseObject(bad, new TypeReference<Map<String, Object>>() {
+        }))
+                .isInstanceOf(SwakException.class);
+        assertThatThrownBy(() -> JacksonUtils.parseObject(new ByteArrayInputStream(bad), JsonFixtures.User.class))
+                .isInstanceOf(SwakException.class);
+        assertThatThrownBy(() -> JacksonUtils.parseObject(new ByteArrayInputStream(bad),
+                (java.lang.reflect.Type) Map.class))
+                .isInstanceOf(SwakException.class);
+        assertThatThrownBy(() -> JacksonUtils.parseObject("{", (java.lang.reflect.Type) Map.class))
+                .isInstanceOf(SwakException.class);
+        assertThatThrownBy(() -> JacksonUtils.parseObject("{", new TypeReference<Map<String, Object>>() {
+        }))
+                .isInstanceOf(SwakException.class);
+        assertThatThrownBy(() -> JacksonUtils.parseObject("{"))
+                .isInstanceOf(SwakException.class);
+    }
+
+    @Test
+    @DisplayName("循环引用对象序列化失败也包装成 SwakException")
+    void serializeFailureWrapped() {
+        Map<String, Object> selfRef = new java.util.HashMap<>();
+        selfRef.put("self", selfRef);
+
+        assertThatThrownBy(() -> JacksonUtils.toJSONString(selfRef)).isInstanceOf(SwakException.class);
+        assertThatThrownBy(() -> JacksonUtils.toJsonBytes(selfRef)).isInstanceOf(SwakException.class);
+    }
 }
