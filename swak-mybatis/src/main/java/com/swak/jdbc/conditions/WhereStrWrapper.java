@@ -284,7 +284,11 @@ public abstract class WhereStrWrapper<Children extends WhereStrWrapper<Children>
 
     @Override
     public Children having(boolean condition, String sqlHaving, Object... params) {
-        expression.add(SqlKeyword.HAVING,formatSqlIfNeed(condition, sqlHaving, params));
+        SqlSegment having = formatSqlIfNeed(condition, sqlHaving, params);
+        // formatSqlIfNeed 对空白 SQL 返回 null，直接 add 会在渲染 HAVING 时 NPE。
+        if (having != null) {
+            expression.add(SqlKeyword.HAVING, having);
+        }
         return getChildren();
     }
 

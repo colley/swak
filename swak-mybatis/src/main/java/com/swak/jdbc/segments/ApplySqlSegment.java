@@ -48,11 +48,4 @@ public class ApplySqlSegment extends ArrayList<SqlSegment> implements SqlSegment
     public SqlKeyword getSqlKeyword() {
         return SqlKeyword.APPLY;
     }
-
-    public static void main(String[] args) {
-        ApplySqlSegment applySqlSegment = new ApplySqlSegment();
-        applySqlSegment.apply("name=22","age=333");
-        System.out.println(applySqlSegment.getSqlSegment(null));
-    }
-
 }
