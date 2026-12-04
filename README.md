@@ -5,6 +5,7 @@
 	<a href="https://search.maven.org/search?q=g:io.gitee.mcolley%20a:swak*"><img src="https://img.shields.io/maven-central/v/io.gitee.mcolley/swak-core.svg"></a>
 	<a href="https://github.com/colley/swak/blob/main/LICENSE"><img src="https://img.shields.io/github/license/mashape/apistatus.svg"></a>
 </p>
+<p align="center"><b>简体中文</b> | <a href="README.en.md">English</a></p>
 
 ## 简介
 
