@@ -187,4 +187,58 @@ class HashedWheelTimerTest {
             timer.stop();
         }
     }
+
+    @Test
+    @DisplayName("任务抛异常：被时间轮吞掉，不影响后续任务")
+    void taskExceptionSwallowed() throws Exception {
+        HashedWheelTimer timer = new HashedWheelTimer(10, TimeUnit.MILLISECONDS);
+        try {
+            CountDownLatch latch = new CountDownLatch(2);
+
+            timer.newTimeout(timeout -> {
+                try {
+                    throw new IllegalStateException("boom");
+                } finally {
+                    latch.countDown();
+                }
+            }, 0, TimeUnit.MILLISECONDS);
+            timer.newTimeout(timeout -> latch.countDown(), 0, TimeUnit.MILLISECONDS);
+
+            assertThat(latch.await(5, TimeUnit.SECONDS)).isTrue();
+            assertThat(timer.isStop()).isFalse();
+        } finally {
+            timer.stop();
+        }
+    }
+
+    @Test
+    @DisplayName("toString：过期后显示 ns ago，取消后带 cancelled 标记")
+    void toStringStates() throws Exception {
+        HashedWheelTimer timer = new HashedWheelTimer(10, TimeUnit.MILLISECONDS);
+        try {
+            CountDownLatch latch = new CountDownLatch(1);
+            Timeout fired = timer.newTimeout(timeout -> latch.countDown(), 0, TimeUnit.MILLISECONDS);
+            assertThat(latch.await(5, TimeUnit.SECONDS)).isTrue();
+
+            assertThat(fired.toString()).contains("ago").contains("task:");
+
+            Timeout cancelled = timer.newTimeout(NOOP, 1, TimeUnit.HOURS);
+            cancelled.cancel();
+            assertThat(cancelled.toString()).contains("cancelled").contains("ns later");
+        } finally {
+            timer.stop();
+        }
+    }
+
+    @Test
+    @DisplayName("stop：已取消但未到点的任务不出现在未处理集合里")
+    void stopSkipsCancelled() {
+        HashedWheelTimer timer = new HashedWheelTimer(10, TimeUnit.MILLISECONDS);
+        Timeout first = timer.newTimeout(NOOP, 1, TimeUnit.HOURS);
+        Timeout second = timer.newTimeout(NOOP, 1, TimeUnit.HOURS);
+        assertThat(first.cancel()).isTrue();
+        assertThat(second.cancel()).isTrue();
+
+        assertThat(timer.stop()).isEmpty();
+    }
 }
