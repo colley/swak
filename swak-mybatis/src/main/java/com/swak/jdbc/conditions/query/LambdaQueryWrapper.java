@@ -80,6 +80,9 @@ public class LambdaQueryWrapper<T> extends AbstractLambdaWrapper<T, LambdaQueryW
         this.tableName.setValue(tableName);
         if (StringUtils.isNotEmpty(tableAlias)) {
             this.alias.setValue(tableAlias);
+            // 表别名同时是条件/查询列的前缀来源，存在 TableList 里，
+            // 只改 alias 字段会拼出 “FROM x u WHERE t.age=...” 这种引用不到的表别名。
+            this.tableList.setAlias(tableAlias);
         }
         return this;
     }

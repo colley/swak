@@ -1,10 +1,17 @@
 /target/
+**/target/
 /.settings/
 /.classpath
 /.project
 /bin/
 .flattened-pom.xml
-
+.mvn/wrapper/maven-wrapper.jar
+.github/
+.workbuddy/
+docs/
+### macOS ###
+.DS_Store
+**/.DS_Store
 ### IntelliJ IDEA ###
 .idea
 *.iws

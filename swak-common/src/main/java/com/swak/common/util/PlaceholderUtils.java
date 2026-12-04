@@ -1,9 +1,7 @@
 
 package com.swak.common.util;
 
-import com.google.common.collect.Maps;
-import lombok.extern.slf4j.Slf4j;
-import org.apache.commons.collections4.MapUtils;
+import lombok.extern.slf4j.Slf4j;import org.apache.commons.collections4.MapUtils;
 import org.apache.commons.lang3.StringUtils;
 
 import java.util.Map;
@@ -70,13 +68,4 @@ public class PlaceholderUtils {
 
 		return buf.toString();
 	}
-    
- 
-    
-    public static void main(String[] args) {
-    	Map<String,String> params = Maps.newHashMap();
-    	params.put("LandingPage", "https://item.yhd.com/5417598.html");
-		String text = "https://union-click.yhd.com/sem.php?source=baidu-nks&unionId=262767352&siteId=baidunks_{keywordid}&to={LandingPage}";
-		System.out.println(PlaceholderUtils.resolvePlaceholders(text, params));
-    }
 }

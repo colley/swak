@@ -30,38 +30,45 @@ public class ArchiveClickhouseExecutor extends AbsArchiveExecutor {
 
 
     public void deletePartitionItem(ArchiveItem item, String partition) {
-        try {
-            if (StringUtils.isEmpty(partition)) {
-                return;
-            }
-            ArchiveConfig config = item.getConfig();
-            /**
-             * alter table 库.表名 drop partition 'partition';
-             * e.g alter table fdc_dev.trace_data_local on cluster fdc_cluster drop partition '20230220';
-             */
-            StringBuilder builderSql = new StringBuilder();
-            builderSql.append("alter table ").append(config.getDatabaseName()).append(".")
-                    .append(config.getSrcTblName());
-            if(StringUtils.isNotEmpty(config.getClusterName())) {
-                builderSql.append(" ON CLUSTER ").append(config.getClusterName());
-            }
-            builderSql.append(" drop partition '").append(partition).append("'");
+        if (StringUtils.isEmpty(partition)) {
+            return;
+        }
+        ArchiveConfig config = item.getConfig();
+        /**
+         * alter table 库.表名 drop partition 'partition';
+         * e.g alter table fdc_dev.trace_data_local on cluster fdc_cluster drop partition '20230220';
+         */
+        StringBuilder builderSql = new StringBuilder();
+        builderSql.append("alter table ").append(config.getDatabaseName()).append(".")
+                .append(config.getSrcTblName());
+        if(StringUtils.isNotEmpty(config.getClusterName())) {
+            builderSql.append(" ON CLUSTER ").append(config.getClusterName());
+        }
+        builderSql.append(" drop partition '").append(partition).append("'");
+        String dropSql = builderSql.toString();
 
-            log.info("执行删除分区sql:{}", builderSql);
-            item.getExecutor().getJdbcTemplate().execute(builderSql.toString());
-        } catch (Exception e) {
-            int retries = item.getRetries().incrementAndGet();
-            log.error("执行删除分区报错，重试次数为  retries:{}", retries, e);
-            if (item.getRetries().get() >= item.getConfig().getRetries()) {
-                //超过重试次数
-                return;
-            }
+        // 原实现在异常分支里只 sleep 不重新执行，第一次失败就把这个分区丢掉（数据没删，监控却报成功）
+        while (true) {
             try {
-                //500ms后重试
-                TimeUnit.MILLISECONDS.sleep(500);
-            } catch (InterruptedException e1) {
-                //igore
-                log.error("{} ms后重试！", 500);
+                log.info("执行删除分区sql:{}", dropSql);
+                item.getExecutor().getJdbcTemplate().execute(dropSql);
+                return;
+            } catch (Exception e) {
+                int retries = item.getRetries().incrementAndGet();
+                log.error("执行删除分区报错，重试次数为  retries:{}", retries, e);
+                if (item.getRetries().get() >= item.getConfig().getRetries()) {
+                    //超过重试次数
+                    return;
+                }
+                try {
+                    //500ms后重试
+                    TimeUnit.MILLISECONDS.sleep(500);
+                } catch (InterruptedException e1) {
+                    // 恢复中断标记，避免死循环重试
+                    Thread.currentThread().interrupt();
+                    log.error("{} ms后重试！", 500);
+                    return;
+                }
             }
         }
     }
@@ -82,13 +89,5 @@ public class ArchiveClickhouseExecutor extends AbsArchiveExecutor {
     @Override
     public int deleteItem (ArchiveItem item, List<Map< String, Object >> archiveData){
         return 0;
-    }
-
-    public static void main(String[] args) {
-        String builderSql = "alter table " + "fdc_dev" + "." +
-                "trace_data_local" +
-                " drop partition '" + "20230220" + "'" +
-                " on cluster " + "fdc_cluster";
-        System.out.println(builderSql);
     }
 }

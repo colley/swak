@@ -36,14 +36,19 @@ public class OperateLogEventHandler implements WorkHandler<CarrierValue<OperateD
 
     @Override
     public void onEvent(CarrierValue<OperateDataLog> event) throws Exception {
+        if (event == null || event.getValue() == null) {
+            // 空事件直接跳过：ArrayBlockingQueue.offer(null) 会 NPE，把 disruptor 工作线程打死
+            return;
+        }
         if (Objects.isNull(logRecordTask)) {
             this.start();
         }
+        // 先入队再判断阈值：原实现命中「队列已满」分支时只做 poll，当前这条日志被直接丢弃，
+        // 相当于每满一批就丢一条操作日志
+        queue.offer(event.getValue());
         List<OperateDataLog> result = Lists.newArrayList();
         if (queue.size() >= MAX_SIZE) {
             result.addAll(pollMessage());
-        } else {
-            queue.offer(event.getValue());
         }
         if (CollectionUtils.isNotEmpty(result)) {
             operateLogService.addOperationLogs(result);
@@ -78,7 +83,7 @@ public class OperateLogEventHandler implements WorkHandler<CarrierValue<OperateD
 
     private class LogRecordTask extends CycleTask {
         @Override
-        protected void invoke() throws ThrowableWrapper {
+        protected void invoke() throws Exception {
             List<OperateDataLog> result = pollMessage();
             if (CollectionUtils.isNotEmpty(result)) {
                 operateLogService.addOperationLogs(result); //主要批量更新，减少数据库操作

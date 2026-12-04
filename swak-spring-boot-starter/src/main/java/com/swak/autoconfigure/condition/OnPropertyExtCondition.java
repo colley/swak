@@ -105,14 +105,12 @@ class OnPropertyExtCondition extends SpringBootCondition {
         private void collectProperties(PropertyResolver resolver, List<String> missing, List<String> nonMatching) {
             for (String name : this.names) {
                 String key = this.prefix + name;
-                if (resolver.containsProperty(key) && !ConditionalSymbol.isEmpty(symbol)) {
-                    if (!isMatch(resolver.getProperty(key), this.havingValue, symbol)) {
-                        nonMatching.add(name);
-                    }
-                } else {
-                    if (!ConditionalSymbol.isEmpty(symbol) && !this.matchIfMissing) {
+                if (!resolver.containsProperty(key)) {
+                    if (!this.matchIfMissing) {
                         missing.add(name);
                     }
+                } else if (!isMatch(resolver.getProperty(key), this.havingValue, symbol)) {
+                    nonMatching.add(name);
                 }
             }
         }
@@ -123,11 +121,17 @@ class OnPropertyExtCondition extends SpringBootCondition {
                     if (StringUtils.hasLength(requiredValue)) {
                         return requiredValue.equalsIgnoreCase(value);
                     }
+                    // 未指定 havingValue 时与 @ConditionalOnProperty 保持一致：存在且不为 false 即匹配。
+                    // 这里必须显式 return，否则会贯穿到 NE / IS_EMPTY，变成「属性必须为空」——
+                    // 默认的 @ConditionalExtOnProperty(name = "x") 永远无法命中
+                    return !"false".equalsIgnoreCase(value);
                 }
                 case NE: {
                     if (StringUtils.hasLength(requiredValue)) {
                         return !requiredValue.equalsIgnoreCase(value);
                     }
+                    // 未指定 havingValue 时按「不为空」判定，避免贯穿到 IS_EMPTY 反转语义
+                    return StringUtils.hasLength(value);
                 }
                 case IS_EMPTY: {
                     return !StringUtils.hasLength(value);

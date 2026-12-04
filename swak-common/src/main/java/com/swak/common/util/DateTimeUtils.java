@@ -7,7 +7,6 @@ import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.time.DateUtils;
 
 import java.sql.Timestamp;
-import java.text.ParseException;
 import java.time.ZoneId;
 import java.util.Calendar;
 import java.util.Date;
@@ -38,6 +37,9 @@ public final class DateTimeUtils {
 
 
     public static Date string2Date(String strTime) {
+        if (StringUtils.isEmpty(strTime)) {
+            return null;
+        }
         int index = strTime.indexOf(":");
         String pattern = DatePattern.NORM_DATE_PATTERN;
         if (index != -1) {
@@ -97,6 +99,9 @@ public final class DateTimeUtils {
 
 
     public static String date2String(Timestamp time, String format) {
+        if (Objects.isNull(time)) {
+            return null;
+        }
         if (StringUtils.isEmpty(format)) {
             format = DatePattern.NORM_DATETIME_PATTERN;
         }
@@ -177,13 +182,5 @@ public final class DateTimeUtils {
         cal.set(Calendar.SECOND, 0);
         cal.set(Calendar.MILLISECOND, 0);
         return cal.getTime();
-    }
-
-    public static void main(String[] args){
-        String string = DateTimeUtils.date2String(new Date(), DatePattern.PURE_DATETIME_MS_PATTERN);
-        System.out.println(string);
-
-        Date date = DateTimeUtils.string2Date(string, DatePattern.PURE_DATETIME_MS_PATTERN);
-        System.out.println(date);
     }
 }

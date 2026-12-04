@@ -37,7 +37,7 @@ public final class MethodProvider {
 			}
 			ClassReader classReader = new ClassReader(aClass.getName());
 			final MethodSignature methodSignature = new MethodSignature();
-			classReader.accept(new ClassVisitor(ASM5) {
+			classReader.accept(new ClassVisitor(ASM9) {
 				@Override
 				public MethodVisitor visitMethod(int access, String name, String desc, String signature,
 						String[] exceptions) {
@@ -93,7 +93,7 @@ public final class MethodProvider {
 		private MethodSignature methodSignature;
 
 		public MethodFinder(MethodSignature methodSignature) {
-			super(ASM5);
+			super(ASM9);
 			this.methodSignature = methodSignature;
 		}
 

@@ -29,12 +29,6 @@ public class SingleFuncSegment extends AbstractSqlSegment  {
         }
     }
     
-    public static void main(String[] args) {
-        ParamNameValuePairs paramNameValuePairs = new ParamNameValuePairTranslator();
-        SingleFuncSegment func = new SingleFuncSegment("FIND_IN_SET", "task_list", "2", true);
-        System.out.println(func.getSqlSegment(paramNameValuePairs));
-    }
-
     @Override
     public String getSqlSegment(ParamNameValuePairs paramNameValuePairs) {
         String parameterName = paramNameValuePairs.addParameter(property, value);

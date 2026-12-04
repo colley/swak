@@ -25,9 +25,9 @@ import java.util.stream.Collectors;
 
 public class SimpleRedisCacheProxy implements DistributedCacheProxy, InitializingBean {
 
-    private RedisTemplate<String, Object> redisTemplate;
+    private final RedisTemplate<String, Object> redisTemplate;
 
-    private Cache<String,RedisScript> SCRIPT_CACHE = Caffeine.newBuilder()
+    private final Cache<String,RedisScript> SCRIPT_CACHE = Caffeine.newBuilder()
             .maximumSize(1000).build();
 
     public SimpleRedisCacheProxy(RedisTemplate<String, Object> redisTemplate) {
@@ -141,7 +141,9 @@ public class SimpleRedisCacheProxy implements DistributedCacheProxy, Initializin
         defaultRedisScript.setScriptSource(script.getScriptSource());
         defaultRedisScript.setResultType(script.getResultType());
         defaultRedisScript.afterPropertiesSet();
-        SCRIPT_CACHE.put(script.getUniqueCode(),redisScript);
+        // 必须缓存刚构建的脚本：缓存的若是上面那个尚未赋值的局部变量，
+        // Caffeine 会因 value 为 null 直接抛 NPE，等于所有 Lua 脚本都不可用。
+        SCRIPT_CACHE.put(script.getUniqueCode(), defaultRedisScript);
         return defaultRedisScript;
     }
 
@@ -206,7 +208,8 @@ public class SimpleRedisCacheProxy implements DistributedCacheProxy, Initializin
 
     @Override
     public Long hDel(String key, Set<String> fields) {
-        return redisTemplate.opsForHash().delete(key, fields.toArray(ArrayUtils.EMPTY_STRING_ARRAY));
+		Object[] array = fields.toArray(new String[0]);
+		return redisTemplate.opsForHash().delete(key, array);
     }
 
     @Override

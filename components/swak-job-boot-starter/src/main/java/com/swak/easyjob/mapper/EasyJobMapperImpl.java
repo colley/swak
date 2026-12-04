@@ -82,14 +82,15 @@ public class EasyJobMapperImpl implements EasyJobMapper {
 
     /**
      * @param jobName
-     * @return EasyJobInfo
+     * @return EasyJobInfo，任务不存在时返回 null（调用方 {@code JobTriggerPoolHandler#trigger} 依赖该语义打印 not found 日志）
      */
     @Override
     public EasyJobInfo findByJobName(String jobName) {
-        return jdbcTemplate.queryForObject(
+        List<EasyJobInfo> jobInfos = jdbcTemplate.query(
                 String.format("SELECT * FROM  %s where app_name=? and job_name=?", easyJobConfig.getJobInfoTableName()),
                 new JobRowMapper(),
-                new Object[]{easyJobConfig.getAppName(), jobName});
+                easyJobConfig.getAppName(), jobName);
+        return jobInfos.isEmpty() ? null : jobInfos.get(0);
     }
 
     /**

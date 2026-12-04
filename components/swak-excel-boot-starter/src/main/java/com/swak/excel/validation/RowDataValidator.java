@@ -24,10 +24,11 @@ public interface RowDataValidator<T extends ExcelRow> {
     ValidationResult validate(T data);
 
     default boolean validate(T data, Map<String, Integer> cellMap) {
-        int rowIndex = data.getRowIndex();
-        String sheetName = data.getSheetName();
         ValidationResult validResult = validate(data);
         if (!validResult.isSuccess()) {
+            // 行号只在报错时才用得上；提前拆箱会让没有行号的调用方（如单条校验）直接 NPE
+            int rowIndex = data.getRowIndex();
+            String sheetName = data.getSheetName();
             ValidationResult.ErrorMessage errorMessage = validResult.getErrorMessages().get(0);
             Integer columnIndex = cellMap.get(errorMessage.getPropertyName());
             MessagesFormat messagesFormat = new MessagesFormat();

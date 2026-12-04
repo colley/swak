@@ -3,13 +3,13 @@ package com.swak.formula.script;
 import com.swak.formula.DagExpressionRunner;
 import com.swak.formula.common.Constant;
 import com.swak.formula.dag.FormulaTask;
-import com.swak.formula.exception.FormulaRuntimeException;
 import groovy.lang.Binding;
 import groovy.lang.MissingPropertyException;
 import groovy.transform.CompileStatic;
 import org.apache.commons.lang3.ArrayUtils;
 
 import java.util.List;
+import java.util.Optional;
 
 /**
  * VariableFunctionScript.java
@@ -62,13 +62,16 @@ public class VariableFunctionScript extends FunctionScript {
         try {
             int index = (int) binding.getVariable(DagExpressionRunner.BINDING_CURRENT_INDEX);
             if (index > -1) {
-                List<FormulaTask> tasks = (List<FormulaTask>) binding.getVariable(DagExpressionRunner.BINDING_TASKS);
-                FormulaTask task = tasks.stream()
-                        .filter(e -> e.getName().equals(variable))
-                        .findFirst()
-                        .orElseThrow(() -> new FormulaRuntimeException("[Swak-Formula] formula Dag failed，not found _tasks variable"));
-                if (task.getIndex() > -1) {
-                    return variable + "[" + index + "]";
+                Object tasksVariable = binding.getVariable(DagExpressionRunner.BINDING_TASKS);
+                if (tasksVariable instanceof List) {
+                    // 只有「明细列的任务」才需要修正为当前行；
+                    // STATE_CONTEXT 这类非任务变量必须原样放行，否则明细行里任何函数调用都会抛异常
+                    Optional<FormulaTask> task = ((List<FormulaTask>) tasksVariable).stream()
+                            .filter(e -> e.getName().equals(variable))
+                            .findFirst();
+                    if (task.isPresent() && task.get().getIndex() > -1) {
+                        return variable + "[" + index + "]";
+                    }
                 }
             }
             return variable;

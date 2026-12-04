@@ -10,6 +10,7 @@ import org.apache.commons.lang3.StringUtils;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Collectors;
 
 
 /**
@@ -70,12 +71,14 @@ public class GroupBySegment extends AbstractSqlSegment {
 
     @Override
     public String getSqlSegment(ParamNameValuePairs valuePairs) {
-        if(CollectionUtils.isEmpty(groupByColumnList)){
-            return StringPool.EMPTY;
-        }
         StringBuilder buffer = new StringBuilder();
-        buffer.append(getSqlKeyword().getSqlSegment(valuePairs))
-                .append(StringUtils.join(groupByColumnList, ","));
+        // HAVING 可以单独出现（整表聚合成一个分组），不能因为没写 GROUP BY 就整段丢掉。
+        if (CollectionUtils.isNotEmpty(groupByColumnList)) {
+            buffer.append(getSqlKeyword().getSqlSegment(valuePairs))
+                    .append(groupByColumnList.stream()
+                            .map(sqlSegment -> sqlSegment.getSqlSegment(valuePairs))
+                            .collect(Collectors.joining(StringPool.COMMA)));
+        }
         if (CollectionUtils.isNotEmpty(having)) {
             buffer.append(SqlKeyword.HAVING.getKeyword());
             buffer.append(whereSqlString(having,valuePairs));

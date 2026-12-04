@@ -13,8 +13,8 @@ import org.springframework.util.Assert;
 import org.springframework.web.servlet.LocaleContextResolver;
 import org.springframework.web.servlet.LocaleResolver;
 
-import javax.servlet.http.HttpServletRequest;
-import javax.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
@@ -34,7 +34,7 @@ public class LocaleCompositeResolver implements LocaleContextResolver {
 
     @Setter
     @Getter
-    private String paramName ="lang";
+    private String paramName ="Lang";
 
     private Locale defaultLocale;
 

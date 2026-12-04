@@ -3,6 +3,7 @@ package com.swak.cache.caffeine;
 
 import com.github.benmanes.caffeine.cache.CacheLoader;
 import com.github.benmanes.caffeine.cache.Caffeine;
+import com.github.benmanes.caffeine.cache.Weigher;
 import com.swak.cache.ExtCacheRepository;
 import com.swak.cache.annotation.*;
 import lombok.extern.slf4j.Slf4j;
@@ -14,7 +15,7 @@ import org.springframework.lang.Nullable;
 
 import java.time.Duration;
 import java.util.Collection;
-import java.util.Collections;
+import java.util.LinkedHashSet;
 import java.util.Map;
 
 @Slf4j
@@ -36,7 +37,9 @@ public class ExtCaffeineCacheManager extends AbstractCacheManager {
 
 	@Override
 	protected Collection<? extends Cache> loadCaches() {
-		Collection<Cache> caches = Collections.emptySet();
+		// 这里必须用可变集合：下面要往里 add，用 Collections.emptySet() 会直接抛
+		// UnsupportedOperationException，等同只要注册了 caffeine 配置就启动失败。
+		Collection<Cache> caches = new LinkedHashSet<>();
 		if (cacheRepository == null) {
 			return caches;
 		}
@@ -68,28 +71,44 @@ public class ExtCaffeineCacheManager extends AbstractCacheManager {
 		long maximumSize = caffeineOop.getMaximumSize();
 		if (maximumSize > 0) {
 			instance.maximumSize(maximumSize);
-		} else {
+		} else if (caffeineOop.getMaximumWeight() > 0) {
+			// 注解默认值都是 -1，直接传进去 Caffeine 会以 "maximum weight must not be negative" 拒绝。
+			// 另外 Caffeine 要求设置 maximumWeight 时必须同时给 weigher，而 weigher4MaximumWeight
+			// 是容器里的 bean 名、这里拿不到 BeanFactory，所以缺省按「每个条目权重 1」计重，
+			// 等价于按条目数限制；否则只要配了 maximumWeight 就必然启动失败。
 			instance.maximumWeight(caffeineOop.getMaximumWeight());
+			instance.weigher((Weigher<Object, Object>) (key, value) -> 1);
 		}
-		// 刷新机制
+		// 刷新机制：Caffeine 的 refreshAfterWrite 只对 LoadingCache 生效，
+		// 没配 CacheLoader 仍按普通 Cache 构建会抛 "refreshAfterWrite requires a LoadingCache"，
+		// 整个容器起不来。这里退化成「不刷新」并告警，把启动失败换成可见的配置提示。
 		int refreshAfterWrite = caffeineOop.getRefreshAfterWrite();
-		if (refreshAfterWrite > 0) {
+		boolean refreshEnabled = refreshAfterWrite > 0 && this.cacheLoader != null;
+		if (refreshAfterWrite > 0 && !refreshEnabled) {
+			log.warn("[Swak-Cache] refreshAfterWrite={} requires a CacheLoader, but none was configured"
+					+ " (cacheLoader4Refresh={}); the refresh setting is ignored", refreshAfterWrite,
+					caffeineOop.getCacheLoader4Refresh());
+		}
+		if (refreshEnabled) {
 			instance.refreshAfterWrite(Duration.of(refreshAfterWrite, caffeineOop.getTimeUnit4Refresh()));
 		}
 		// 统计(命中率等)信息
 		if (caffeineOop.isRecordStats()) {
 			instance.recordStats();
 		}
-		// 过期时间
-		Duration duration = Duration.of(caffeineOop.getExpireTime(), caffeineOop.getTimeUnit());
-		CaffeineExpireStrategy expireStrategy = caffeineOop.getExpireStrategy();
-		if (expireStrategy == CaffeineExpireStrategy.EXPIRE_AFTER_WRITE) {
-			instance.expireAfterWrite(duration);
-		} else if (expireStrategy == CaffeineExpireStrategy.EXPIRE_AFTER_ACCESS) {
-			instance.expireAfterAccess(duration);
-		} else {
-			throw new IllegalArgumentException(
-					"[Swak-Cache] cannot discern CaffeineExpireStrategyEnum enum-item [" + expireStrategy + "]");
+		// 过期时间：expireTime <= 0 表示不过期（注解默认 -1），
+		// 直接构造负的 Duration 会让 Caffeine 抛 "duration cannot be negative"。
+		if (caffeineOop.getExpireTime() > 0) {
+			Duration duration = Duration.of(caffeineOop.getExpireTime(), caffeineOop.getTimeUnit());
+			CaffeineExpireStrategy expireStrategy = caffeineOop.getExpireStrategy();
+			if (expireStrategy == CaffeineExpireStrategy.EXPIRE_AFTER_WRITE) {
+				instance.expireAfterWrite(duration);
+			} else if (expireStrategy == CaffeineExpireStrategy.EXPIRE_AFTER_ACCESS) {
+				instance.expireAfterAccess(duration);
+			} else {
+				throw new IllegalArgumentException(
+						"[Swak-Cache] cannot discern CaffeineExpireStrategyEnum enum-item [" + expireStrategy + "]");
+			}
 		}
 		// key是否采用虚引用
 		if (caffeineOop.getKeyQuoteType() == CaffeineKeyQuoteType.WEAK) {
@@ -105,7 +124,8 @@ public class ExtCaffeineCacheManager extends AbstractCacheManager {
 			// default
 			log.debug("[Swak-Cache] CaffeineValueQuoteType used -> {}", valueQuoteType);
 		}
-		return instance.build();
+		// 开了刷新就必须以 LoadingCache 形式构建，否则 Caffeine 会在 build() 时直接拒绝
+		return refreshEnabled ? instance.build(this.cacheLoader) : instance.build();
 	}
 
 	/**

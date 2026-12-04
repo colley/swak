@@ -11,10 +11,6 @@ import org.quartz.CronExpression;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
-import java.text.ParseException;
-import java.time.LocalDateTime;
-import java.time.ZoneId;
-import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
@@ -102,7 +98,8 @@ public class JobScheduleHandler {
                     conn = easyJobMapper.getJdbcTemplate().getDataSource().getConnection();
                     connAutoCommit = conn.getAutoCommit();
                     conn.setAutoCommit(false);
-                    preparedStatement = conn.prepareStatement("select * from easy_job_lock where lock_name = 'schedule_lock' and app_name='" + easyJobConfig.getAppName() + "' for update");
+                    preparedStatement = conn.prepareStatement("select * from " + easyJobConfig.getJobLockTableName()
+                            + " where lock_name = 'schedule_lock' and app_name='" + easyJobConfig.getAppName() + "' for update");
                     preparedStatement.execute();
                     // tx start
                     // 1、pre read

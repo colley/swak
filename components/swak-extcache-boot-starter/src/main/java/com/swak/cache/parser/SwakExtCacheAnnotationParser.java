@@ -62,6 +62,10 @@ public class SwakExtCacheAnnotationParser implements SwakAnnotationParser<ExtCac
         builder.cacheManager(cacheable.cacheManager());
         builder.cacheResolver(cacheable.cacheResolver());
         builder.multiLevel(cacheable.multiLevel());
+        // 操作级别的过期时间：ExtRedisCacheManager 用它决定 Redis entry 的 TTL，
+        // 之前漏了这两行，注解上的 expireTime/timeUnit 等于没写。
+        builder.expireTime(cacheable.expireTime());
+        builder.timeUnit(cacheable.timeUnit());
         ExtCacheOperation op = builder.build();
         validateCacheOperation(ae, op);
 

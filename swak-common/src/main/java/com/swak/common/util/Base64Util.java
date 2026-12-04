@@ -84,8 +84,9 @@ public class Base64Util {
 		if (data == null) {
 			return null;
 		}
-		Base64 base64 = new Base64(urlSafe);
-		return base64.encode(data);
+		// 不能用 new Base64(urlSafe)：该构造器按 MIME 规则分块（76 字符 + CRLF），
+		// 编码结果的尾部会多出一对 \r\n，落库/拼进 URL 或 Token 后都是脏数据。
+		return Base64.encodeBase64(data, false, urlSafe);
 	}
 
 	// ####################################### decode

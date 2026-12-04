@@ -27,21 +27,25 @@ public  class MergeSegments implements SqlSegment{
     protected GroupBySegment groupBy = new GroupBySegment();
 
     public void add(SqlSegment... sqlSegments) {
-        List<SqlSegment> list = Lists.newArrayList(sqlSegments);
-        SqlSegment firstSqlSegment = list.get(0);
-        if (MatchSegment.ORDER_BY.match(firstSqlSegment)) {
-            list.remove(0);
-            this.orderBys.addAll(list);
-        } else if (MatchSegment.GROUP_BY.match(firstSqlSegment)) {
-            list.remove(0);
-            this.groupBy.groupBy(list);
-        } else if (MatchSegment.HAVING.match(firstSqlSegment)) {
-            list.remove(0);
-            groupBy.having(list);
-        } else {
-            this.normal.addAll(list);
-        }
+        add(Lists.newArrayList(sqlSegments));
     }
+
+	public void add(List<SqlSegment> sqlSegments) {
+		List<SqlSegment> list = Lists.newArrayList(sqlSegments);
+		SqlSegment firstSqlSegment = list.get(0);
+		if (MatchSegment.ORDER_BY.match(firstSqlSegment)) {
+			list.remove(0);
+			this.orderBys.addAll(list);
+		} else if (MatchSegment.GROUP_BY.match(firstSqlSegment)) {
+			list.remove(0);
+			this.groupBy.groupBy(list);
+		} else if (MatchSegment.HAVING.match(firstSqlSegment)) {
+			list.remove(0);
+			groupBy.having(list);
+		} else {
+			this.normal.addAll(list);
+		}
+	}
 
     @Override
     public SqlKeyword getSqlKeyword() {
@@ -70,6 +74,16 @@ public  class MergeSegments implements SqlSegment{
             buf.append(orderBySql(valuePairs));
         }
         return buf.toString();
+    }
+
+    /**
+     * 仅渲染条件部分（不含 WHERE 关键字与 group/order），供嵌套条件复用。
+     */
+    public String getConditionSqlSegment(ParamNameValuePairs valuePairs) {
+        if (CollectionUtils.isNotEmpty(normal)) {
+            return normal.getSqlSegment(valuePairs);
+        }
+        return StringPool.EMPTY;
     }
 
     protected String orderBySql(ParamNameValuePairs paramNameValuePairs) {

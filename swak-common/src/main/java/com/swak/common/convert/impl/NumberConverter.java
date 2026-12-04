@@ -76,6 +76,9 @@ public class NumberConverter implements Converter<Number> {
             bigDecimal = new BigDecimal(((Calendar) value).getTime().getTime());
         } else if (value instanceof TemporalAccessor) {
             bigDecimal = new BigDecimal(TemporalAccessorUtil.toEpochMilli((TemporalAccessor) value));
+        } else if (value instanceof Boolean && Number.class == targetType) {
+            // 布尔只有目标类型是 Number 时才按 1/0 处理；其他目标类型仍要求可解析的数字
+            return (Boolean) value ? 1 : 0;
         } else {
             final String valueStr = toStrFunc.apply(value,dataFormats);
             if (StringUtils.isEmpty(valueStr)) {
@@ -119,9 +122,6 @@ public class NumberConverter implements Converter<Number> {
         if (Number.class == targetType) {
             if (value instanceof Number) {
                 return (Number) value;
-            }
-            if (value instanceof Boolean) {
-                return (Boolean) value ? 1 : 0;
             }
             return NumberUtils.createNumber(bigDecimal.toString());
         }

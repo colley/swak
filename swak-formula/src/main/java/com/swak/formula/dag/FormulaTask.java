@@ -120,6 +120,10 @@ public class FormulaTask implements Runnable {
         if (result instanceof Number) {
             return (Object[]) Array.newInstance(result.getClass(), newLength);
         }
-        return (Object[]) Array.newInstance(result.getClass().getComponentType(), newLength);
+        if (result != null && result.getClass().isArray()) {
+            return (Object[]) Array.newInstance(result.getClass().getComponentType(), newLength);
+        }
+        // 明细列没有既有行数据、公式结果又为空或标量时，按 Object[] 起新数组
+        return new Object[newLength];
     }
 }

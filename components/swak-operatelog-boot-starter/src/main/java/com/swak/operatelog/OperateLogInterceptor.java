@@ -28,7 +28,9 @@ import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.exception.ExceptionUtils;
 import org.slf4j.MDC;
 import org.springframework.aop.support.AopUtils;
-import org.springframework.core.LocalVariableTableParameterNameDiscoverer;
+import org.springframework.beans.factory.NoSuchBeanDefinitionException;
+import org.springframework.core.DefaultParameterNameDiscoverer;
+import org.springframework.core.ParameterNameDiscoverer;
 import org.springframework.core.annotation.AnnotationUtils;
 import org.springframework.expression.EvaluationContext;
 import org.springframework.lang.Nullable;
@@ -37,8 +39,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.multipart.MultipartFile;
 
-import javax.servlet.http.HttpServletRequest;
-import javax.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import java.lang.reflect.Array;
 import java.lang.reflect.Method;
 import java.util.*;
@@ -50,7 +52,7 @@ public class OperateLogInterceptor extends SwakAdviceSupport {
 
     private static final String[] EXCLUDE_PROPERTIES = {"password", "oldPassword", "newPassword", "confirmPassword"};
     private SwakExpressionEvaluator expressionEvaluator;
-    private LocalVariableTableParameterNameDiscoverer localVariableTableParameterNameDiscoverer;
+    private ParameterNameDiscoverer parameterNameDiscoverer;
     private OperateLogService operateLogService;
 
     private OperateLogProducer operateLogProducer;
@@ -58,11 +60,15 @@ public class OperateLogInterceptor extends SwakAdviceSupport {
 
     public OperateLogInterceptor() {
         this.expressionEvaluator = new SwakExpressionEvaluator();
-        this.localVariableTableParameterNameDiscoverer = new LocalVariableTableParameterNameDiscoverer();
+        this.parameterNameDiscoverer = new DefaultParameterNameDiscoverer();
     }
 
     public OperateLogInterceptor(OperateLogService operateLogService) {
         this();
+        setOperateLogService(operateLogService);
+    }
+
+    public void setOperateLogService(OperateLogService operateLogService) {
         this.operateLogService = operateLogService;
         this.operateLogProducer = new OperateLogProducer(operateLogService);
         this.operateLogProducer.startWork();
@@ -119,6 +125,11 @@ public class OperateLogInterceptor extends SwakAdviceSupport {
     }
 
     private static boolean isIgnoreArgs(Object object) {
+        // 方法参数为 null 时直接判为「需要记录」，否则 getClass() 抛 NPE，
+        // 会被 logHandler 的兜底 catch 吞掉，导致这条操作日志整体丢失
+        if (object == null) {
+            return false;
+        }
         Class<?> clazz = object.getClass();
         // 处理数组的情况
         if (clazz.isArray()) {
@@ -185,6 +196,13 @@ public class OperateLogInterceptor extends SwakAdviceSupport {
     @Override
     public void afterSingletonsInstantiated() {
         super.afterSingletonsInstantiated();
+        if (Objects.isNull(this.operateLogService) && Objects.nonNull(this.beanFactory)) {
+            try {
+                setOperateLogService(this.beanFactory.getBean(OperateLogService.class));
+            } catch (NoSuchBeanDefinitionException ex) {
+                log.warn("[swak-operatelog] - no OperateLogService bean found, operate log will be skipped");
+            }
+        }
         this.initialized = true;
     }
 
@@ -207,6 +225,8 @@ public class OperateLogInterceptor extends SwakAdviceSupport {
         // 目前，只有管理员，才记录操作日志！所以非管理员，直接调用，不进行记录
         // 记录开始时间
         OperateDataLog operateDataLog = new OperateDataLog();
+        // 内容先落好：失败分支也要带上操作内容，否则 logScope=FAIL 的日志只有错误码
+        operateDataLog.setContent(content);
         Long startTime = System.currentTimeMillis();
         try {
             // 执行原有方法
@@ -223,12 +243,15 @@ public class OperateLogInterceptor extends SwakAdviceSupport {
                 }
             }
             // 记录正常执行时的操作日志
-            operateDataLog.setContent(content);
             this.logHandler(operation, method, args, startTime, operateDataLog, result, null);
             return result;
         } catch (Throwable exception) {
+            // invoker 会把原始异常包成 ThrowableWrapper（外层 invoke 再拆包重抛），
+            // 这里不拆的话 instanceof BaseException 永远不成立，业务错误码会被记成 BIZ_ERROR
+            Throwable cause = exception instanceof ThrowableWrapper
+                    ? ((ThrowableWrapper) exception).getOriginal() : exception;
             if (!LogScopeEnum.isSuccess(operation.getLogScope())) {
-                this.logHandler(operation, method, args, startTime, operateDataLog, null, exception);
+                this.logHandler(operation, method, args, startTime, operateDataLog, null, cause);
             }
             throw exception;
         }
@@ -308,7 +331,7 @@ public class OperateLogInterceptor extends SwakAdviceSupport {
     }
 
     private String obtainMethodArgs(Method method, Object[] argValues, PropertyPreExcludeFilter propertyPreExcludeFilter) {
-        String[] argNames = localVariableTableParameterNameDiscoverer.getParameterNames(method);
+        String[] argNames = parameterNameDiscoverer.getParameterNames(method);
         if (argNames == null || ArrayUtils.isEmpty(argNames)) {
             return StringPool.EMPTY;
         }
@@ -343,9 +366,10 @@ public class OperateLogInterceptor extends SwakAdviceSupport {
         if(ArrayUtils.isNotEmpty(parameterTypes)){
             List<String> parameterName =
                     Arrays.stream(parameterTypes).map(Class::getSimpleName).collect(Collectors.toList());
-            methodNames.add(StringUtils.joinWith(",",parameterName));
+            methodNames.add(StringUtils.join(parameterName, ","));
         }
         methodNames.add(")");
-        return StringUtils.joinWith("",methodNames);
+        // joinWith 的入参是可变参数，直接传 List 会把整个集合 toString 进库（"[类名.方法, (, [String], )]"）
+        return StringUtils.join(methodNames, "");
     }
 }

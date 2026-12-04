@@ -33,10 +33,11 @@ public class ArchiverAutoConfiguration {
     @ConditionalOnMissingBean(ClickArchiverEngineExecutor.class)
     @ConditionalOnBean(ArchiverProperties.class)
     public ClickArchiverEngineExecutor clickArchiverDataEngine(ArchiverProperties archiverProperties) {
-        SwakTemplateExecutor mysqlTemplateExecutor = null;
-        if(Objects.nonNull(archiverProperties.getMysqlDataSource())) {
-            mysqlTemplateExecutor = new SwakTemplateExecutorImpl(archiverProperties.getClickhouseDataSource(),false);
+        SwakTemplateExecutor clickhouseTemplateExecutor = null;
+        // 这里要用 clickhouse 数据源，且 clickhouse 不开事务（分区删除是 DDL）
+        if(Objects.nonNull(archiverProperties.getClickhouseDataSource())) {
+            clickhouseTemplateExecutor = new SwakTemplateExecutorImpl(archiverProperties.getClickhouseDataSource(),false);
         }
-        return new ClickArchiverEngineExecutor(mysqlTemplateExecutor,archiverProperties.getMonitor());
+        return new ClickArchiverEngineExecutor(clickhouseTemplateExecutor,archiverProperties.getMonitor());
     }
 }

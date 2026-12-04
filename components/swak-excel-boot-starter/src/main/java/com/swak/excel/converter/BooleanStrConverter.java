@@ -47,8 +47,9 @@ public class BooleanStrConverter implements Converter<Boolean> {
 	@Override
 	public WriteCellData<?> convertToExcelData(Boolean value, ExcelContentProperty contentProperty,
 			GlobalConfiguration globalConfiguration) throws Exception {
-		if(value==null) {
-			new WriteCellData<>(StringPool.EMPTY);
+		if (value == null) {
+			// 之前这里 new 出来的 WriteCellData 没有返回，继续走下面会 Boolean NPE
+			return new WriteCellData<>(StringPool.EMPTY);
 		}
 		return new WriteCellData<>(value.booleanValue()?"Yes":"No");
 	}

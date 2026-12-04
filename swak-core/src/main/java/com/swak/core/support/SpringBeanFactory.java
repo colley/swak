@@ -7,10 +7,10 @@ import org.springframework.beans.BeansException;
 import org.springframework.beans.factory.NoSuchBeanDefinitionException;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.ApplicationContextAware;
+import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.util.StringUtils;
 
 import java.util.Map;
-import java.util.Objects;
 
 /**
  * SpringBeanFactory.java
@@ -95,7 +95,15 @@ public class SpringBeanFactory implements ApplicationContextAware {
         }
 
         public static boolean hasSpringContext() {
-            return Objects.nonNull(applicationContext);
+            if (applicationContext == null) {
+                return false;
+            }
+            // 上下文关闭后仍非 null，此时 getBeansOfType 会抛 IllegalStateException，
+            // 停机阶段（或测试里换上下文）应回落到 SPI 的其它实现
+            if (applicationContext instanceof ConfigurableApplicationContext) {
+                return ((ConfigurableApplicationContext) applicationContext).isActive();
+            }
+            return true;
         }
 
         public static ApplicationContext getContext() {

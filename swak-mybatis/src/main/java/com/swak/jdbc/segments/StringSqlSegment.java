@@ -36,14 +36,17 @@ public class StringSqlSegment implements SqlSegment {
 
     @Override
     public String getSqlSegment(ParamNameValuePairs valuePairs) {
+        // 不要就地改写 sqlStr：分页 count 会用新的 valuePairs 二次渲染同一片段，
+        // 改写后占位符已变成上一轮的参数名，第二次渲染就会引用不存在的参数。
+        String sql = sqlStr;
         if (ArrayUtils.isNotEmpty(params)) {
             for (int i = 0; i < params.length; ++i) {
                 String genParamName = valuePairs.addParameter(Constants.WRAPPER_PARAM, params[i]);
-                sqlStr = sqlStr.replace(String.format("{%s}", i),
+                sql = sql.replace(String.format("{%s}", i),
                         IbsStringHelper.repeatParamFormat(genParamName));
             }
         }
-        return  sqlStr;
+        return sql;
     }
 
     @Override
@@ -51,9 +54,12 @@ public class StringSqlSegment implements SqlSegment {
         return SqlKeyword.APPLY;
     }
 
-    public static void main(String[] args) {
-        ParamNameValuePairs valuePairs = new ParamNameValuePairTranslator();
-        StringSqlSegment sqlSegment = new StringSqlSegment("{0}={1}",new String[]{"name","colley"});
-        System.out.println(sqlSegment.getSqlSegment(valuePairs));
+    /**
+     * 供 {@code StringUtils.join} / {@code String.format} 这类走 toString 的拼接使用，
+     * 否则会把对象引用（{@code com.swak.jdbc.segments.StringSqlSegment@1a2b}）拼进 SQL。
+     */
+    @Override
+    public String toString() {
+        return sqlStr;
     }
 }

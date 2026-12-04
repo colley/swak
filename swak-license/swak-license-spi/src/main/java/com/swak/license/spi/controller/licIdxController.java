@@ -3,7 +3,7 @@ package com.swak.license.spi.controller;
 
 import com.swak.common.dto.Response;
 import com.swak.common.enums.BasicErrCode;
-import com.swak.license.AbstractServerInfo;
+import com.swak.common.util.NetUtils;
 import com.swak.license.api.License;
 import com.swak.license.spi.config.LicenseManager;
 import lombok.extern.slf4j.Slf4j;
@@ -41,12 +41,10 @@ public class licIdxController {
     @RequestMapping(value = "/getServerInfos")
     public Response<?> getServerInfos() {
         // 操作系统类型
-        AbstractServerInfo abstractServerInfo = new AbstractServerInfo() {
-        };
         Map<String, List<String>> licenseCheckModel = new HashMap<>();
         try {
-            licenseCheckModel.put("macAddress", abstractServerInfo.getMacAddress());
-            licenseCheckModel.put("IpAddress", abstractServerInfo.getIpAddress());
+            licenseCheckModel.put("macAddress", NetUtils.getMacAddress());
+            licenseCheckModel.put("ipAddress", NetUtils.getIpAddress());
         } catch (Exception e) {
             log.error("", e);
         }

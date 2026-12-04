@@ -47,24 +47,26 @@ public class RedissonDelayedQueueManager implements DelayedQueueManager {
 
     @Override
     public DelayedQueueHandler createQueue(String dequeName) {
-        DelayedQueueHandler delayedQueueHandler = delayedQueueHandlers.get(dequeName);
-        if (Objects.isNull(delayedQueueHandler)) {
-            delayedQueueHandler = new SimpleDelayedQueueHandler(dequeName, redissonClient, executor);
-            delayedQueueHandlers.putIfAbsent(dequeName, delayedQueueHandler);
+        DelayedQueueHandler existing = delayedQueueHandlers.get(dequeName);
+        if (Objects.nonNull(existing)) {
+            return existing;
         }
-        return delayedQueueHandler;
+        DelayedQueueHandler created = new SimpleDelayedQueueHandler(dequeName, redissonClient, executor);
+        DelayedQueueHandler previous = delayedQueueHandlers.putIfAbsent(dequeName, created);
+        // 并发建同一个队列时返回先入表的那个，保证调用方拿到的是同一个实例
+        return Objects.nonNull(previous) ? previous : created;
     }
 
     @Override
     public void addListeners(String dequeName, DelayedQueueListener... listeners) {
-        DelayedQueueHandler delayedQueueHandler = delayedQueueHandlers.computeIfAbsent(dequeName, v ->
-                this.createQueue(dequeName));
-        delayedQueueHandler.addListeners(listeners);
+        // 注意不能在 computeIfAbsent 的回调里再操作同一张 map，ConcurrentHashMap
+        // 会直接抛 "Recursive update"，所以统一走 createQueue。
+        createQueue(dequeName).addListeners(listeners);
     }
 
     @Override
     public DelayedQueueHandler getDelayedQueue(String dequeName) {
-        return delayedQueueHandlers.computeIfAbsent(dequeName, v -> this.createQueue(dequeName));
+        return createQueue(dequeName);
     }
 
 

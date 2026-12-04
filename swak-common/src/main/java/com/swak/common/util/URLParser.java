@@ -6,8 +6,6 @@ import org.apache.commons.lang3.StringUtils;
 import java.io.UnsupportedEncodingException;
 import java.net.URLDecoder;
 import java.util.Map;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
  
 /**
  * 
@@ -27,7 +25,6 @@ public class URLParser {
  
 	protected boolean compiled = false;
 	public Map<String, String> parsedParams;
-	protected URLDecoder urld = new URLDecoder();
  
 	public static URLParser fromURL(String url) {
 		URLParser parser = new URLParser();
@@ -36,8 +33,10 @@ public class URLParser {
 		parser.url = url;
  
 		String[] split = url.split("\\?", 2);
-		parser.baseUrl = split[0];
-		parser.queryString = (split.length > 1 ? split[1] : "");
+		// 路径部分本身还可能挂着 #fragment（没有 ? 时整个 url 都落在这一段里），
+		// 不剥掉的话 toURL() 会把 label 再拼一次，得到 "#a#a"。
+		parser.baseUrl = split[0].split("#", 2)[0];
+		parser.queryString = (split.length > 1 ? split[1].split("#", 2)[0] : "");
  
 		String[] split2 = url.split("#", 2);
 		parser.label = (split2.length > 1 ? split2[1] : null);
@@ -83,14 +82,10 @@ public class URLParser {
 	}
  
 	public String getParameter(String name) {
-		if (this.compiled) {
-			return (String) this.parsedParams.get(name);
+		if (!this.compiled) {
+			compile();
 		}
-		String paramString = this.queryString.split("#")[0];
-		Matcher match = Pattern.compile("(^|&)" + name + "=([^&]*)").matcher(paramString);
-		match.lookingAt();
- 
-		return match.group(2);
+		return this.parsedParams.get(name);
 	}
  
 	public URLParser setParameter(String name, String value){

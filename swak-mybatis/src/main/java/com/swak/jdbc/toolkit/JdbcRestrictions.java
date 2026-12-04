@@ -16,11 +16,12 @@ public final class JdbcRestrictions {
     
 
     public static SqlSegment leftFunction(String funcName, String property, Object value){
-        return new SingleFuncSegment(funcName, property, value, true);
+        // SingleFuncSegment 的构造顺序是 (property, functionName)，之前传反了，生成的是 "字段(函数名,值)"。
+        return new SingleFuncSegment(property, funcName, value, true);
     }
     
     public static SqlSegment rightFunction(String funcName,String property,Object value){
-        return new SingleFuncSegment(funcName, property, value, false);
+        return new SingleFuncSegment(property, funcName, value, false);
     }
     
     public static SqlSegment addCondition(String propertyName, SqlKeyword sqlKeyword,Object value) {

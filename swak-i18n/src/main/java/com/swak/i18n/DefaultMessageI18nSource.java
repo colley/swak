@@ -5,11 +5,11 @@ import com.swak.common.util.StringPool;
 import org.springframework.context.MessageSource;
 import org.springframework.context.MessageSourceResolvable;
 import org.springframework.context.NoSuchMessageException;
+import org.springframework.context.i18n.LocaleContext;
 import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.lang.Nullable;
 
 import java.util.Locale;
-import java.util.Objects;
 
 /**
  * @author colley.ma
@@ -38,28 +38,31 @@ public class DefaultMessageI18nSource implements MessageI18nSource {
 
     @Override
     public String getMessage(String code, Object... args) {
-         Locale locale = LocaleContextHolder.getLocale();
-        if(Objects.isNull(locale) && Objects.nonNull(defaultLocale)){
-            I18nLocaleContext.setLocale(defaultLocale);
-        }
-        return messageSource.getMessage(code, null, StringPool.EMPTY, LocaleContextHolder.getLocale());
+        return messageSource.getMessage(code, args, StringPool.EMPTY, resolveLocale());
     }
 
     @Override
     public String getMessage(String code, String defaultMessage) {
-        Locale locale = LocaleContextHolder.getLocale();
-        if(Objects.isNull(locale) && Objects.nonNull(defaultLocale)){
-            I18nLocaleContext.setLocale(defaultLocale);
-        }
-        return messageSource.getMessage(code, null, defaultMessage, LocaleContextHolder.getLocale());
+        return messageSource.getMessage(code, null, defaultMessage, resolveLocale());
     }
 
     @Override
     public String getMessage(String code, String defaultMessage, Object... args) {
-        Locale locale = LocaleContextHolder.getLocale();
-        if(Objects.isNull(locale) && Objects.nonNull(defaultLocale)){
-            I18nLocaleContext.setLocale(defaultLocale);
+        return messageSource.getMessage(code, args, defaultMessage, resolveLocale());
+    }
+
+    /**
+     * 优先取当前线程绑定的语言；线程上没有绑定时使用配置的默认语言，最后回落 JVM 默认语言。
+     */
+    private Locale resolveLocale() {
+        LocaleContext localeContext = LocaleContextHolder.getLocaleContext();
+        Locale locale = localeContext == null ? null : localeContext.getLocale();
+        if (locale == null) {
+            locale = this.defaultLocale;
+            if (locale != null) {
+                I18nLocaleContext.setLocale(locale);
+            }
         }
-        return messageSource.getMessage(code, args, defaultMessage, LocaleContextHolder.getLocale());
+        return locale == null ? LocaleContextHolder.getLocale() : locale;
     }
 }

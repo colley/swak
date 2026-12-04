@@ -11,8 +11,8 @@ import org.springframework.lang.Nullable;
 import org.springframework.web.servlet.i18n.AbstractLocaleContextResolver;
 import org.springframework.web.util.WebUtils;
 
-import javax.servlet.http.HttpServletRequest;
-import javax.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.TimeZone;
@@ -50,7 +50,7 @@ public class SessionAgrLocaleResolver extends AbstractLocaleContextResolver {
         this.localeAttributeName = localeAttributeName;
     }
 
-    public void setLangAttributeName(String localeAttributeName) {
+    public void setLangAttributeName(String langAttributeName) {
         this.langAttributeName = langAttributeName;
     }
 
@@ -71,6 +71,7 @@ public class SessionAgrLocaleResolver extends AbstractLocaleContextResolver {
 
     @Override
     public LocaleContext resolveLocaleContext(final HttpServletRequest request) {
+        parseLocaleIfNecessary(request);
         return new TimeZoneAwareLocaleContext() {
             @Override
             public Locale getLocale() {
