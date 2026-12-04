@@ -4,6 +4,7 @@ package com.swak.jdbc.common;
 import org.springframework.jdbc.core.BeanPropertyRowMapper;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.SingleColumnRowMapper;
+import org.springframework.util.ClassUtils;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -23,8 +24,13 @@ public class SwakColumnRowMapper<T> implements RowMapper<T> {
     }
 
     public void setRequiredType(Class<T> requiredType) {
-        boolean isPrimitive = requiredType.isPrimitive();
-        if (isPrimitive) {
+        // Integer/Long/String 这类值类型不是 primitive，但也没有无参构造，
+        // 交给 BeanPropertyRowMapper 会抛 NoSuchMethodException。
+        boolean valueType = requiredType.isPrimitive()
+                || ClassUtils.isPrimitiveOrWrapper(requiredType)
+                || CharSequence.class.isAssignableFrom(requiredType)
+                || requiredType.isEnum();
+        if (valueType) {
             rowMapper = new SingleColumnRowMapper<>(requiredType);
         } else {
             rowMapper = new BeanPropertyRowMapper<>(requiredType);

@@ -19,7 +19,7 @@ public class SubSelectSegment extends AbstractSqlSegment {
 
     @Override
     public String getSqlSegment(ParamNameValuePairs paramNameValuePairs) {
-        return getProperty() + getSqlSegment(paramNameValuePairs) + " (" +
+        return getProperty() + getSqlKeyword().getSqlSegment(paramNameValuePairs) + " (" +
                 selectSegment.getSqlSegment(paramNameValuePairs) +
                 ")";
     }

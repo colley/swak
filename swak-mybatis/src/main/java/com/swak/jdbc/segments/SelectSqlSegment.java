@@ -52,7 +52,8 @@ public class SelectSqlSegment extends WhereStrWrapper<SelectSqlSegment> implemen
 
     public SelectSqlSegment select(String column, String aliasName,String tableAlias) {
         if (StringUtils.isNotEmpty(column)) {
-            selectSegment.select(Lists.newArrayList(AliasColumnSegment.alias(column,aliasName,tableAlias)));
+            // 交给 MergeFromSegments 统一按逗号拆分，否则 "id,age" 只会给第一列补别名。
+            selectSegment.select(column, aliasName, tableAlias);
         }
         return this;
     }
@@ -90,7 +91,8 @@ public class SelectSqlSegment extends WhereStrWrapper<SelectSqlSegment> implemen
         StringBuilder builder = new StringBuilder(SqlKeyword.SELECT.getKeyword());
         builder.append(columnSql);
         if(StringUtils.isNotEmpty(whereSql)){
-            builder.append(SqlKeyword.WHERE.getKeyword()).append(whereSql);
+            // whereSql 来自 MergeSegments，已经自带 " WHERE " 前缀，再加一次会拼出 "WHERE  WHERE"。
+            builder.append(whereSql);
         }
         return builder.toString();
     }
@@ -111,15 +113,4 @@ public class SelectSqlSegment extends WhereStrWrapper<SelectSqlSegment> implemen
         this.sqlComment = sqlComment;
         this.sqlFirst = sqlFirst;
     }
-
-    public static void main(String[] args) {
-        SelectSqlSegment selectSqlSegment = new SelectSqlSegment();
-        //selectSqlSegment.setTableAlias("u");
-        selectSqlSegment.select("*").from(TableFromSegment.from("user"))
-                .eq("account", "admin")
-                .eq("age", 3)
-                .or(sql -> sql.eq("age", 4).eq("name", "colley"));
-        System.out.println(selectSqlSegment.getSqlSegment(new ParamNameValuePairTranslator()));
-    }
-
 }

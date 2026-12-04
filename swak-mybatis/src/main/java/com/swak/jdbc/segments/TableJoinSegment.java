@@ -127,7 +127,7 @@ public class TableJoinSegment extends AbstractSqlSegment implements JoinSegment 
         sql.append(" ON ").append(onClause.getSqlSegment(valuePairs));
         if (CollectionUtils.isNotEmpty(whereScope)) {
             for (SqlSegment sqlSegment : whereScope) {
-                sql.append(SqlKeyword.AND.getKeyword()).append(sqlSegment.getSqlSegment(valuePairs));
+                sql.append(" ").append(SqlKeyword.AND.getKeyword()).append(" ").append(sqlSegment.getSqlSegment(valuePairs));
             }
         }
         return sql.toString();
